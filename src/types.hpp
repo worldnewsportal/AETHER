@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace aether {
@@ -13,13 +14,7 @@ struct TypeId {
 };
 
 enum class TypeKind : std::uint8_t {
-    Error,
-    Void,
-    Bool,
-    I64,
-    F64,
-    String,
-    Function
+    Error, Void, Bool, I64, F64, String, Function
 };
 
 struct Type {
@@ -28,8 +23,8 @@ struct Type {
     TypeId result{};
 };
 
-// Canonical type interning for the compiler front end. Equal structural types
-// receive the same TypeId within one context. TypeIds are context-local.
+// Canonical type interning. IDs are stable within this context; Type pointers
+// returned by get() are transient and must not be retained across mutations.
 class TypeContext {
 public:
     TypeContext();
@@ -46,9 +41,11 @@ public:
     const Type* get(TypeId id) const noexcept;
     bool is_numeric(TypeId id) const noexcept;
     std::string name(TypeId id) const;
+    std::size_t size() const noexcept { return types_.size(); }
 
 private:
     std::vector<Type> types_;
+    std::unordered_map<std::string, TypeId> function_types_;
     TypeId error_{};
     TypeId void_{};
     TypeId bool_{};
@@ -57,6 +54,7 @@ private:
     TypeId string_{};
 
     TypeId add(Type type);
+    static std::string function_key(const std::vector<TypeId>& parameters, TypeId result);
 };
 
 }

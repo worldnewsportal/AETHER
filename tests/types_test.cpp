@@ -3,13 +3,12 @@
 #include <cstdlib>
 #include <iostream>
 #include <limits>
-#include <string>
 #include <vector>
 
 namespace {
 void require(bool condition, const char* message) {
     if (!condition) {
-        std::cerr << "FAIL: " << message << '\n';
+        std::cerr << "FAIL: " << message << '\\n';
         std::exit(1);
     }
 }
@@ -35,12 +34,20 @@ int main() {
     require(types.name(first) == "fn(i64, f64) -> bool",
             "function type has deterministic display name");
 
+    const auto count_before = types.size();
+    for (int i = 0; i < 10000; ++i) {
+        const auto repeated = types.function_type(
+            {types.i64_type(), types.f64_type()}, types.bool_type());
+        require(repeated == first, "repeated lookup returns canonical type ID");
+    }
+    require(types.size() == count_before, "repeated lookup does not grow type table");
+
     const aether::TypeId invalid{std::numeric_limits<std::uint32_t>::max()};
     require(!types.valid(invalid), "invalid type ID is rejected");
     require(types.get(invalid) == nullptr, "invalid lookup returns null");
     require(types.function_type({invalid}, types.void_type()) == types.error(),
             "invalid parameter type produces error type");
 
-    std::cout << "AETHER type-context tests: OK\n";
+    std::cout << "AETHER type-context tests: OK\\n";
     return 0;
 }
