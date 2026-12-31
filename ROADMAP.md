@@ -58,6 +58,7 @@ The project's independence boundaries and allowed external infrastructure are de
 
 ## Performance track
 - [x] Establish performance architecture and benchmark acceptance policy
+- [x] Add canonical primitive and function type identities (initial TypeContext)
 - [ ] Specify ownership, borrowing, aliasing and deterministic destruction
 - [ ] Design typed HIR and typed SSA AIR for optimization
 - [ ] Implement native backend and correct optimized executables
