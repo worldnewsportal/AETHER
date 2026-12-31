@@ -7,11 +7,17 @@ namespace {
 std::string annotation(const std::string& value) { const auto p=value.find(':');return p==std::string::npos?std::string{}:value.substr(p+1); }
 std::string function_result(const std::string& value) { const auto p=value.find("->");return p==std::string::npos?"void":value.substr(p+2); }
 std::string function_name(const std::string& value) { return value.substr(0,value.find("->")); }
+std::string trim_type(std::string value) {
+    const auto first=value.find_first_not_of(" \\t\\r\\n");
+    if(first==std::string::npos)return {};
+    const auto last=value.find_last_not_of(" \\t\\r\\n");
+    return value.substr(first,last-first+1);
+}
 std::vector<std::string> generic_arguments(const std::string& type) {
     std::vector<std::string> result;const auto open=type.find('<');if(open==std::string::npos||type.empty()||type.back()!='>')return result;
     std::size_t start=open+1;int depth=0;
-    for(std::size_t i=start;i<type.size()-1;++i){if(type[i]=='<')++depth;else if(type[i]=='>')--depth;else if(type[i]==','&&depth==0){result.push_back(type.substr(start,i-start));start=i+1;}}
-    result.push_back(type.substr(start,type.size()-1-start));return result;
+    for(std::size_t i=start;i<type.size()-1;++i){if(type[i]=='<')++depth;else if(type[i]=='>')--depth;else if(type[i]==','&&depth==0){result.push_back(trim_type(type.substr(start,i-start)));start=i+1;}}
+    result.push_back(trim_type(type.substr(start,type.size()-1-start)));return result;
 }
 std::string generic_constructor(const std::string& type) { const auto p=type.find('<');return p==std::string::npos?std::string{}:type.substr(0,p); }
 std::string substitute(const std::string& type,const std::unordered_map<std::string,std::string>& values) {
@@ -38,10 +44,51 @@ void SemanticAnalyzer::push_scope(){scopes_.emplace_back();}
 void SemanticAnalyzer::pop_scope(){if(!scopes_.empty())scopes_.pop_back();}
 bool SemanticAnalyzer::define(const std::string& name,Symbol symbol,const Node& n){if(scopes_.empty())push_scope();auto& scope=scopes_.back();if(scope.contains(name)){error(n,"duplicate declaration of '"+name+"' in this scope");return false;}scope.emplace(name,std::move(symbol));return true;}
 const SemanticAnalyzer::Symbol* SemanticAnalyzer::lookup(const std::string& name) const {for(auto it=scopes_.rbegin();it!=scopes_.rend();++it){auto found=it->find(name);if(found!=it->end())return &found->second;}return nullptr;}
+void SemanticAnalyzer::validate_type(const std::string& type,const std::vector<std::string>& generic_parameters,const Node& node){
+    if(std::find(generic_parameters.begin(),generic_parameters.end(),type)!=generic_parameters.end())return;
+    const auto constructor=generic_constructor(type);
+    if(constructor.empty()){
+        if(type=="i64"||type=="f64"||type=="bool"||type=="string"||type=="void")return;
+        const auto found=type_constructors_.find(type);
+        if(found!=type_constructors_.end()){
+            if(found->second!=0)error(node,"type '"+type+"' requires "+std::to_string(found->second)+" type argument(s)");
+            return;
+        }
+        error(node,"unknown type '"+type+"'");
+        return;
+    }
+    const auto found=type_constructors_.find(constructor);
+    if(found==type_constructors_.end()){
+        error(node,"unknown type constructor '"+constructor+"'");
+        return;
+    }
+    const auto arguments=generic_arguments(type);
+    if(arguments.size()!=found->second){
+        error(node,"type '"+constructor+"' expects "+std::to_string(found->second)+" type argument(s), got "+std::to_string(arguments.size()));
+        return;
+    }
+    for(const auto& argument:arguments)validate_type(argument,generic_parameters,node);
+}
+void SemanticAnalyzer::predeclare_types(const Node& module){
+    for(const auto& child:module.children)if(child->kind==NodeKind::StructDecl){
+        std::vector<std::string> parameters;
+        for(const auto& member:child->children)if(member->kind==NodeKind::TypeParameter){
+            if(std::find(parameters.begin(),parameters.end(),member->value)!=parameters.end())
+                error(*member,"duplicate generic type parameter '"+member->value+"'");
+            else parameters.push_back(member->value);
+        }
+        if(type_constructors_.contains(child->value))error(*child,"duplicate type declaration '"+child->value+"'");
+        else type_constructors_.emplace(child->value,parameters.size());
+        for(const auto& member:child->children)if(member->kind==NodeKind::FieldDecl)
+            validate_type(annotation(member->value),parameters,*member);
+    }
+}
 void SemanticAnalyzer::predeclare_functions(const Node& module){
     for(const auto& child:module.children)if(child->kind==NodeKind::Function){
         FunctionInfo info;info.result=function_result(child->value);
         for(const auto& c:child->children){if(c->kind==NodeKind::TypeParameter)info.generic_parameters.push_back(c->value);else if(c->kind==NodeKind::Parameter)info.parameters.push_back(annotation(c->value));}
+        for(const auto& c:child->children)if(c->kind==NodeKind::Parameter)validate_type(annotation(c->value),info.generic_parameters,*c);
+        validate_type(info.result,info.generic_parameters,*child);
         if(functions_.contains(function_name(child->value)))error(*child,"duplicate function declaration");else functions_.emplace(function_name(child->value),std::move(info));
     }
 }
@@ -69,8 +116,10 @@ std::string SemanticAnalyzer::expression_type(const Node& n){
             if(f->second.generic_parameters.empty())error(n,"function '"+name+"' is not generic and does not accept explicit type arguments");
             else if(explicit_types.size()!=f->second.generic_parameters.size())
                 error(n,"function '"+name+"' expects "+std::to_string(f->second.generic_parameters.size())+" explicit type arguments, got "+std::to_string(explicit_types.size()));
-            else for(std::size_t i=0;i<explicit_types.size();++i)
+            else for(std::size_t i=0;i<explicit_types.size();++i){
+                validate_type(explicit_types[i]->value,{},*explicit_types[i]);
                 inferred.emplace(f->second.generic_parameters[i],explicit_types[i]->value);
+            }
         }
         for(std::size_t i=0;i<count;++i){
             const auto actual=expression_type(*arguments[i]);
@@ -86,7 +135,8 @@ std::string SemanticAnalyzer::expression_type(const Node& n){
 void SemanticAnalyzer::statement(const Node& n){
     switch(n.kind){
     case NodeKind::Module:case NodeKind::Block:push_scope();for(const auto& c:n.children)statement(*c);pop_scope();break;
-    case NodeKind::LetDecl:case NodeKind::VarDecl:{auto inferred=expression_type(*n.children[0]);auto declared=annotation(n.value);if(!declared.empty()&&declared!=inferred&&inferred!="<error>")error(n,"initializer type mismatch: declared "+declared+", inferred "+inferred);define(n.value.substr(0,n.value.find(':')),{declared.empty()?inferred:declared,n.kind==NodeKind::VarDecl},n);break;}
+    case NodeKind::StructDecl:break;
+    case NodeKind::LetDecl:case NodeKind::VarDecl:{auto inferred=expression_type(*n.children[0]);auto declared=annotation(n.value);if(!declared.empty()){validate_type(declared,{},n);if(declared!=inferred&&inferred!="<error>")error(n,"initializer type mismatch: declared "+declared+", inferred "+inferred);}define(n.value.substr(0,n.value.find(':')),{declared.empty()?inferred:declared,n.kind==NodeKind::VarDecl},n);break;}
     case NodeKind::AssignStmt:{const auto* symbol=lookup(n.value);const auto actual=expression_type(*n.children[0]);if(symbol==nullptr)error(n,"cannot assign to unknown name: "+n.value);else{if(!symbol->mutable_binding)error(n,"cannot assign to immutable binding: "+n.value);if(actual!="<error>"&&actual!=symbol->type)error(n,"assignment type mismatch: expected "+symbol->type+", got "+actual);}break;}
     case NodeKind::Function:{
         const auto old_return=current_return_;const auto old_substitutions=current_substitutions_;current_return_=function_result(n.value);current_substitutions_.clear();const bool was_inside=inside_function_;inside_function_=true;push_scope();
@@ -101,5 +151,5 @@ void SemanticAnalyzer::statement(const Node& n){
     default:error(n,"unsupported statement node");break;
     }
 }
-SemanticResult SemanticAnalyzer::analyze(const Node& module){scopes_.clear();functions_.clear();errors_.clear();current_return_="void";inside_function_=false;current_substitutions_.clear();push_scope();define("print",{"<builtin>",false},module);predeclare_functions(module);for(const auto& child:module.children)statement(*child);pop_scope();return {std::move(errors_)};}
+SemanticResult SemanticAnalyzer::analyze(const Node& module){scopes_.clear();functions_.clear();type_constructors_.clear();errors_.clear();current_return_="void";inside_function_=false;current_substitutions_.clear();push_scope();define("print",{"<builtin>",false},module);predeclare_types(module);predeclare_functions(module);for(const auto& child:module.children)statement(*child);pop_scope();return {std::move(errors_)};}
 }
