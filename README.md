@@ -35,7 +35,7 @@ ctest --test-dir build --output-on-failure
 
 - Lexer: identifiers, literals, keywords, punctuation, operators, newlines, indentation and dedentation.
 - Parser: initial declarations, functions, conditionals, while loops, returns and expressions.
-- Semantic analysis: initial scopes, symbol lookup, primitive expression types, function signatures and argument checks. This is incomplete and must be expanded.
+- Semantic analysis: lexical scopes, primitive expression types, function signatures, generic function inference (inferred and explicit type arguments), and initial generic struct type-constructor/field validation. Struct construction, field access, traits, monomorphization and complete type checking are not implemented.
 - AIR: first textual lowering of constants, loads/stores, arithmetic, comparisons, calls, returns, if/else and while control flow.
 - AIR verifier: checks module structure, temporary register definitions/uses, branch labels and function boundaries. Typed-instruction verification is a foundation, not end-to-end typed SSA.
 
@@ -52,7 +52,7 @@ ctest --test-dir build --output-on-failure
 
 ## Independence statement
 
-AETHER already has a project-owned language specification, lexer, parser, semantic analyzer and initial AIR lowering. The current compiler host is C++23, and native code generation has not yet been implemented. The browser workspace includes CodeMirror 6 and a limited AETHER command terminal; it is not a general-purpose OS shell. The SDK directory currently contains a draft manifest contract and starter template, not an installable SDK or implemented standard library. The project permits LLVM as a possible initial backend and platform linkers as integration components. Therefore AETHER is an independently designed language with its own early compiler front end, but it is **not yet self-hosted and does not yet have a complete independent native toolchain**.
+AETHER already has a project-owned language specification, lexer, parser, semantic analyzer, an initial generic-function/type-constructor front end and initial AIR lowering. The current compiler host is C++23, and native code generation has not yet been implemented. The browser workspace includes CodeMirror 6 and a limited AETHER command terminal; it is not a general-purpose OS shell. The SDK directory currently contains a draft manifest contract and starter template, not an installable SDK or implemented standard library. The project permits LLVM as a possible initial backend and platform linkers as integration components. Therefore AETHER is an independently designed language with its own early compiler front end, but it is **not yet self-hosted and does not yet have a complete independent native toolchain**.
 
 ## License
 
