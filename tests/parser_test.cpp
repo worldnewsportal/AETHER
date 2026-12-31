@@ -27,6 +27,11 @@ int main(){
     require(call.kind==aether::NodeKind::CallExpr,"explicit generic invocation is a call expression");
     require(call.children.size()==3&&call.children[1]->kind==aether::NodeKind::TypeArgument,"explicit type argument is represented in the AST");
     require(call.children[1]->value=="Array<i64>","nested explicit type argument is retained");
+    auto structure=parse_source("struct Box<T>:\n    value: T\n");
+    require(structure.errors.empty(),"generic struct declaration parses");
+    require(structure.module->children[0]->kind==aether::NodeKind::StructDecl,"struct declaration has a dedicated AST node");
+    require(structure.module->children[0]->children.size()==2,"generic struct retains its type parameter and field");
+    require(structure.module->children[0]->children[1]->kind==aether::NodeKind::FieldDecl,"struct field has a dedicated AST node");
     auto malformed=parse_source("fn broken<T(value: T):\n    return value\n");
     require(!malformed.errors.empty(),"malformed generic parameter list is diagnosed");
     std::cout<<"AETHER parser tests: OK\n";return 0;
