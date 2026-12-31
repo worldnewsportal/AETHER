@@ -4,32 +4,76 @@ import { aetherLanguage } from "./aether-language.js";
 import { Terminal } from "https://esm.sh/@xterm/xterm@5.5.0";
 import { FitAddon } from "https://esm.sh/@xterm/addon-fit@0.10.0";
 import { AetherBrowserRuntime } from "./terminal-runtime.js";
+import { AetherProjectDatabase, createProject, addProjectFile, updateProjectFile, deleteProjectPath, renameProjectPath, projectDirectories } from "./project-workspace.mjs";
 
 const starter = ["# Welcome to AETHER","fn main():","    let greeting = \"Hello from AETHER\"","    let answer = 42","    if answer >= 40:","        print(greeting)",""].join("\n");
+const projectDatabase=new AetherProjectDatabase();
+let project=createProject("AETHER Playground",{"main.ae":starter});
+let activeFilePath="main.ae", projectLoaded=false, projectSaveTimer=null;
+let compiler=null, editor=null, selectedCommand="check", busy=false, capturedOut=[], capturedErr=[];
 const output=document.querySelector("#output"), runButton=document.querySelector("#runBtn");
 const engineStatus=document.querySelector("#engineStatus"), pipelineStatus=document.querySelector("#pipelineStatus"), bottomStatus=document.querySelector("#bottomStatus"), resultLabel=document.querySelector("#resultLabel");
 const footerStatus=document.querySelector("#footerStatus");
-function setDirty(value){document.querySelector("#dirtyMark").style.display=value?"inline-block":"none";document.querySelector("#treeDirty").style.display=value?"inline-block":"none";}
+function setDirty(value){const mark=document.querySelector("#dirtyMark");if(mark)mark.style.display=value?"inline-block":"none";}
 function activatePanel(id){document.querySelectorAll(".bottom-tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===id));document.querySelectorAll(".bottom-content").forEach(p=>p.classList.toggle("active",p.id===id));}
 document.querySelectorAll(".bottom-tab").forEach(b=>b.addEventListener("click",()=>activatePanel(b.dataset.panel)));
-function saveProject(){try{localStorage.setItem("aether:playground:main.ae",editor.state.doc.toString());setDirty(false);resultLabel.textContent="SAVED";footerStatus.textContent="Saved in this browser";}catch(e){showOutput("Save failed: "+e.message);activatePanel("compilerPanel");}}
+async function saveProject(){
+  try{if(!editor)return;if(activeFilePath&&Object.hasOwn(project.files,activeFilePath))updateProjectFile(project,activeFilePath,editor.state.doc.toString());project.activeFile=activeFilePath||null;await projectDatabase.put(project);projectLoaded=true;setDirty(false);resultLabel.textContent="SAVED";footerStatus.textContent="Project saved locally (IndexedDB)";}
+  catch(error){showOutput("Project save failed: "+error.message);activatePanel("compilerPanel");resultLabel.textContent="SAVE ERROR";}
+}
+function renderProjectTree(){
+  const host=document.querySelector("#projectTree");if(!host)return;host.replaceChildren();
+  for(const directory of projectDirectories(project)){const row=document.createElement("div");row.className="project-tree-folder";row.style.paddingLeft=(8+directory.split("/").length*10)+"px";row.textContent="▰ "+directory.split("/").at(-1);host.append(row);}
+  for(const path of Object.keys(project.files).sort()){
+    const row=document.createElement("div");row.className="project-tree-row"+(path===activeFilePath?" active":"");
+    const open=document.createElement("button");open.type="button";open.className="project-tree-open";open.dataset.openFile=path;open.textContent="◇ "+path;open.title=path;
+    const rename=document.createElement("button");rename.type="button";rename.className="project-tree-action";rename.dataset.renameFile=path;rename.textContent="↗";rename.title="Rename";
+    const remove=document.createElement("button");remove.type="button";remove.className="project-tree-action danger";remove.dataset.deleteFile=path;remove.textContent="×";remove.title="Delete";
+    row.append(open,rename,remove);host.append(row);
+  }
+}
+function syncActiveFile(){if(editor&&Object.hasOwn(project.files,activeFilePath))updateProjectFile(project,activeFilePath,editor.state.doc.toString());}
+async function openProjectFile(path){
+  if(!Object.hasOwn(project.files,path))return;syncActiveFile();activeFilePath=path;project.activeFile=path;
+  editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:project.files[path]}});
+  document.querySelector(".project-breadcrumb strong").textContent=path;
+  document.querySelector(".file-tab").innerHTML="<span>◇</span> "+path+" <b></b>";
+  renderProjectTree();setDirty(false);resultLabel.textContent="SAVED";editor.focus();
+}
+async function initializeProjectWorkspace(){
+  try{const saved=await projectDatabase.list();if(shared!==null){project=createProject("Shared AETHER Snippet",{"main.ae":shared});activeFilePath="main.ae";}else if(saved.length){project=saved[0];activeFilePath=project.activeFile||Object.keys(project.files)[0]||"main.ae";}else await projectDatabase.put(project);
+    if(!Object.hasOwn(project.files,activeFilePath)){addProjectFile(project,"main.ae",starter);activeFilePath="main.ae";}
+    editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:project.files[activeFilePath]}});
+    document.querySelector(".project-breadcrumb strong").textContent=activeFilePath;
+    document.querySelector(".file-tab").innerHTML="<span>◇</span> "+activeFilePath+" <b></b>";
+    projectLoaded=true;renderProjectTree();setDirty(false);footerStatus.textContent="Project workspace ready · IndexedDB";
+  }catch(error){renderProjectTree();footerStatus.textContent="Local storage unavailable";showOutput("IndexedDB unavailable: "+error.message+"\nThe editor remains usable, but durable project saving is unavailable.");}
+}
+document.querySelector("#addFileBtn")?.addEventListener("click",async()=>{
+  const path=prompt("New AETHER file path (example: src/math.ae):","src/new_file.ae");if(!path)return;
+  try{syncActiveFile();addProjectFile(project,path,"");await openProjectFile(path);await saveProject();}catch(error){alert(error.message);}
+});
+document.querySelector("#projectTree")?.addEventListener("click",async event=>{
+  const open=event.target.closest("[data-open-file]");if(open){await openProjectFile(open.dataset.openFile);return;}
+  const rename=event.target.closest("[data-rename-file]");if(rename){const from=rename.dataset.renameFile,to=prompt("Rename or move file to:",from);if(!to||to===from)return;try{syncActiveFile();renameProjectPath(project,from,to);if(activeFilePath===from)activeFilePath=to;await openProjectFile(activeFilePath);await saveProject();}catch(error){alert(error.message);}return;}
+  const remove=event.target.closest("[data-delete-file]");if(remove){const path=remove.dataset.deleteFile;if(!confirm("Delete "+path+" from this project?"))return;try{syncActiveFile();deleteProjectPath(project,path);activeFilePath=project.activeFile||Object.keys(project.files)[0]||"";if(activeFilePath)await openProjectFile(activeFilePath);else editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:""}});renderProjectTree();await saveProject();}catch(error){alert(error.message);}}
+});
 document.querySelector("#saveBtn").addEventListener("click",saveProject);
 document.querySelector("#newBtn").addEventListener("click",()=>{if(editor.state.doc.length&&!confirm("Create a new empty AETHER file? Unsaved edits will be replaced."))return;editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:""} });setDirty(true);});
 document.querySelector("#uploadBtn").addEventListener("click",()=>document.querySelector("#fileInput").click());
 document.querySelector("#fileInput").addEventListener("change",async e=>{const file=e.target.files?.[0];if(!file)return;const source=await file.text();editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:source}});setDirty(true);e.target.value="";});
 document.querySelector("#shareBtn").addEventListener("click",async()=>{const url=new URL(location.href);url.hash="code="+encodeURIComponent(editor.state.doc.toString());try{await navigator.clipboard.writeText(url.href);resultLabel.textContent="LINK COPIED";}catch{showOutput(url.href);activatePanel("compilerPanel");}});
 const shared=location.hash.startsWith("#code=")?decodeURIComponent(location.hash.slice(6)):null;
-if(shared!==null)editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:shared}});
-try{const saved=localStorage.getItem("aether:playground:main.ae");if(shared===null&&saved!==null)editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:saved}});}catch{}
 const stageButtons=[...document.querySelectorAll(".stage")];
-let compiler=null, editor=null, selectedCommand="check", busy=false, capturedOut=[], capturedErr=[];
 function setStatus(message,ready=false){engineStatus.textContent=message;pipelineStatus.textContent=message;bottomStatus.textContent=message;footerStatus.textContent=message;document.querySelector(".top-status i").style.background=ready?"#80d5ad":"#e3b86a";}
 function showOutput(message){output.textContent=message||"(compiler produced no output)";output.scrollTop=0;}
 function selectStage(command){selectedCommand=command;stageButtons.forEach(b=>b.classList.toggle("active",b.dataset.command===command));runButton.innerHTML="<span>▶</span> "+(command==="check"?"Compile":"Run "+command);}
 stageButtons.forEach(b=>b.addEventListener("click",()=>selectStage(b.dataset.command)));
-editor=new EditorView({parent:document.querySelector("#editor"),doc:starter,extensions:[basicSetup,aetherLanguage,syntaxHighlighting(defaultHighlightStyle,{fallback:true}),EditorView.lineWrapping,EditorView.theme({"&":{height:"100%",minHeight:"355px",backgroundColor:"#090e16",color:"#d8e3f1"},".cm-content":{fontFamily:"DM Mono, monospace",fontSize:"12px",lineHeight:"1.8"},".cm-gutters":{fontFamily:"DM Mono, monospace",fontSize:"11px"},".cm-activeLine":{backgroundColor:"#172231"},".cm-activeLineGutter":{backgroundColor:"#172231"},"&.cm-focused .cm-cursor":{borderLeftColor:"#83e4df"}}),EditorView.updateListener.of(update=>{if(update.docChanged){resultLabel.textContent="MODIFIED";setDirty(true);}})]});
+editor=new EditorView({parent:document.querySelector("#editor"),doc:starter,extensions:[basicSetup,aetherLanguage,syntaxHighlighting(defaultHighlightStyle,{fallback:true}),EditorView.lineWrapping,EditorView.theme({"&":{height:"100%",minHeight:"355px",backgroundColor:"#090e16",color:"#d8e3f1"},".cm-content":{fontFamily:"DM Mono, monospace",fontSize:"12px",lineHeight:"1.8"},".cm-gutters":{fontFamily:"DM Mono, monospace",fontSize:"11px"},".cm-activeLine":{backgroundColor:"#172231"},".cm-activeLineGutter":{backgroundColor:"#172231"},"&.cm-focused .cm-cursor":{borderLeftColor:"#83e4df"}}),EditorView.updateListener.of(update=>{if(update.docChanged){resultLabel.textContent="MODIFIED";setDirty(true);clearTimeout(projectSaveTimer);projectSaveTimer=setTimeout(()=>{if(projectLoaded)saveProject();},1200);}})]});
+if(shared!==null)editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:shared}});
+initializeProjectWorkspace();
 async function loadCompiler(){try{const {default:createAetherModule}=await import("./runtime/aether.js");compiler=await createAetherModule({print:line=>capturedOut.push(String(line)),printErr:line=>capturedErr.push(String(line)),locateFile:path=>new URL("./runtime/"+path,import.meta.url).href});setStatus("WebAssembly compiler ready",true);runButton.disabled=false;showOutput("AETHER compiler loaded. Edit the source and choose a compiler stage.");resultLabel.textContent="READY";}catch(error){setStatus("Compiler unavailable");showOutput("The WebAssembly compiler could not be loaded.\n"+(error?.stack||error)+"\nCheck the GitHub Actions Web build and Pages deployment logs.");resultLabel.textContent="LOAD ERROR";}}
-async function compile(command){if(!compiler||busy)return;busy=true;runButton.disabled=true;resultLabel.textContent="COMPILING";showOutput("Running AETHER "+command+"…");try{capturedOut=[];capturedErr=[];compiler.FS.writeFile("/main.ae",editor.state.doc.toString());let exitCode=0;try{exitCode=compiler.callMain([command,"/main.ae"]);}catch(error){if(typeof error?.status==="number")exitCode=error.status;else throw error;}const text=[capturedOut.join("\n"),capturedErr.join("\n")].filter(Boolean).join("\n");showOutput(text||(exitCode===0?"AETHER "+command+" completed with no textual output.":"Compiler exited with code "+exitCode));resultLabel.textContent=exitCode===0?"SUCCESS":"DIAGNOSTICS";pipelineStatus.textContent=exitCode===0?command+" completed":"Compiler reported errors";bottomStatus.textContent=exitCode===0?"Compiler stage passed":"Review compiler diagnostics";}catch(error){showOutput("Compiler invocation failed:\n"+(error?.stack||error));resultLabel.textContent="RUNTIME ERROR";}finally{busy=false;runButton.disabled=false;}}
+async function compile(command){if(!compiler||busy)return;busy=true;runButton.disabled=true;resultLabel.textContent="COMPILING";showOutput("Running AETHER "+command+"…");try{capturedOut=[];capturedErr=[];const compilerPath="/"+activeFilePath;let directory="";for(const part of activeFilePath.split("/").slice(0,-1)){directory+="/"+part;try{compiler.FS.mkdir(directory);}catch{}}compiler.FS.writeFile(compilerPath,editor.state.doc.toString());let exitCode=0;try{exitCode=compiler.callMain([command,compilerPath]);}catch(error){if(typeof error?.status==="number")exitCode=error.status;else throw error;}const text=[capturedOut.join("\n"),capturedErr.join("\n")].filter(Boolean).join("\n");showOutput(text||(exitCode===0?"AETHER "+command+" completed with no textual output.":"Compiler exited with code "+exitCode));resultLabel.textContent=exitCode===0?"SUCCESS":"DIAGNOSTICS";pipelineStatus.textContent=exitCode===0?command+" completed":"Compiler reported errors";bottomStatus.textContent=exitCode===0?"Compiler stage passed":"Review compiler diagnostics";}catch(error){showOutput("Compiler invocation failed:\n"+(error?.stack||error));resultLabel.textContent="RUNTIME ERROR";}finally{busy=false;runButton.disabled=false;}}
 runButton.addEventListener("click",()=>{activatePanel("compilerPanel");compile(selectedCommand);});
 const terminalHost=document.querySelector("#terminal");
 const terminalRuntime=new AetherBrowserRuntime();
@@ -73,6 +117,6 @@ if(typeof ResizeObserver!=="undefined"){const terminalObserver=new ResizeObserve
 window.addEventListener("resize",fitTerminal);requestAnimationFrame(()=>{fitTerminal();terminal.writeln("\x1b[38;2;131;228;223mAETHER Studio terminal · xterm.js\x1b[0m");terminal.writeln("Browser workspace adapter. Type help to list commands.");terminalPrompt();});
 terminalHost.addEventListener("click",()=>terminal.focus());
 document.querySelector("#sampleBtn").addEventListener("click",()=>{editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:starter}});showOutput("Starter example loaded.");activatePanel("compilerPanel");resultLabel.textContent="READY";setDirty(true);});
-document.querySelector("#downloadBtn").addEventListener("click",()=>{const blob=new Blob([editor.state.doc.toString()],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="main.ae";link.click();URL.revokeObjectURL(url);});
+document.querySelector("#downloadBtn").addEventListener("click",()=>{const blob=new Blob([editor.state.doc.toString()],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=activeFilePath.split("/").at(-1)||"main.ae";link.click();URL.revokeObjectURL(url);});
 document.querySelector("#clearBtn").addEventListener("click",()=>{showOutput("Compiler output cleared.");resultLabel.textContent="READY";});
 selectStage("check");loadCompiler();
