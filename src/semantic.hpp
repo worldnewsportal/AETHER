@@ -16,6 +16,7 @@ private:
     std::unordered_map<std::string, FunctionInfo> functions_;
     std::vector<std::string> errors_;
     std::string current_return_{"void"};
+    bool inside_function_{false};
     void error(const Node& node, const std::string& message);
     void push_scope();
     void pop_scope();
