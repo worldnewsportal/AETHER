@@ -33,6 +33,7 @@ private:
     std::unique_ptr<Node> while_stmt();
     std::unique_ptr<Node> return_stmt();
     std::unique_ptr<Node> suite();
+    std::string type_name();
     std::unique_ptr<Node> expression();
     std::unique_ptr<Node> parse_precedence(int minimum);
     std::unique_ptr<Node> unary();
