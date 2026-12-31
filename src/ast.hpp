@@ -7,7 +7,7 @@
 
 namespace aether {
 enum class NodeKind {
-    Module, Block, LetDecl, VarDecl, AssignStmt, Function, TypeParameter, TypeArgument, Parameter, ReturnStmt,
+    Module, Block, LetDecl, VarDecl, AssignStmt, Function, StructDecl, FieldDecl, TypeParameter, TypeArgument, Parameter, ReturnStmt,
     IfStmt, WhileStmt, ExprStmt, Identifier, Integer, Float, String, Boolean,
     UnaryExpr, BinaryExpr, CallExpr
 };
