@@ -15,5 +15,7 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build --parallel 2
-      - name: Test
+      - name: Test native compiler
         run: ctest --test-dir build --output-on-failure
+      - name: Test AETHER Studio project workspace
+        run: node --test tests/web/*.test.mjs

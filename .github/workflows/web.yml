@@ -20,45 +20,36 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      # Create/enable the Pages site when the repository has not exposed
-      # a Pages site to the API yet. This requires repository admin access.
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
-
       - name: Validate browser JavaScript modules
         run: |
           node --check web/app.js
           node --check web/aether-language.js
           node --check web/terminal-runtime.js
-
+          node --check web/project-workspace.mjs
+          node --test tests/web/*.test.mjs
       - name: Install Emscripten
         uses: mymindstorm/setup-emsdk@v14
         with:
           version: latest
           actions-cache-folder: emsdk-cache
-
       - name: Configure WebAssembly compiler
         shell: bash
-        run: |
-          emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$GITHUB_WORKSPACE/web/runtime"
-
+        run: emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$GITHUB_WORKSPACE/web/runtime"
       - name: Build WebAssembly compiler
         run: cmake --build build-web --parallel 2
-
       - name: Verify web compiler artifacts
         shell: bash
         run: |
           test -s web/runtime/aether.js
           test -s web/runtime/aether.wasm
-
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: web
-
   deploy:
     environment:
       name: github-pages
