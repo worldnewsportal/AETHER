@@ -25,3 +25,16 @@ add_test(NAME semantic_smoke COMMAND aether check ${CMAKE_CURRENT_SOURCE_DIR}/ex
 add_test(NAME semantic_rejects_unknown_name COMMAND aether check ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/unknown_name.ae)
 set_tests_properties(semantic_rejects_unknown_name PROPERTIES WILL_FAIL TRUE)
 add_test(NAME ir_smoke COMMAND aether ir ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.ae)
+
+add_executable(aether_ir_verifier_tests
+  tests/ir_verifier_test.cpp
+  src/ir.cpp
+  src/parser.cpp
+)
+target_include_directories(aether_ir_verifier_tests PRIVATE src)
+if(MSVC)
+  target_compile_options(aether_ir_verifier_tests PRIVATE /W4 /permissive-)
+else()
+  target_compile_options(aether_ir_verifier_tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+endif()
+add_test(NAME ir_verifier_unit COMMAND aether_ir_verifier_tests)

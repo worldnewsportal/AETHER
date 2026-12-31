@@ -2,7 +2,7 @@
 
 AETHER is an independent, general-purpose programming-language project. It has its own language specification, syntax, compiler front end, semantic analysis and intermediate representation. Its long-term goals include a self-hosted compiler, native compilation, a runtime, a standard library and cross-platform tooling.
 
-> **Current status:** early C++23 bootstrap compiler. The repository contains a lexer, recursive-descent parser/AST, an initial semantic analyzer and a first textual AIR lowering pass. It is not yet a complete compiler, native compiler, self-hosted implementation or production language.
+> **Current status:** early C++23 bootstrap compiler. The repository contains a lexer, recursive-descent parser/AST, an initial semantic analyzer, a textual AIR lowering pass and a structural AIR verifier. It is not yet a complete compiler, native compiler, self-hosted implementation or production language.
 
 ## Design principles
 
@@ -35,6 +35,7 @@ ctest --test-dir build --output-on-failure
 - Parser: initial declarations, functions, conditionals, while loops, returns and expressions.
 - Semantic analysis: initial scopes, symbol lookup, primitive expression types, function signatures and argument checks. This is incomplete and must be expanded.
 - AIR: first textual lowering of constants, loads/stores, arithmetic, comparisons, calls, returns, if/else and while control flow.
+- AIR verifier: checks module structure, temporary register definitions/uses, branch labels and function boundaries. It is not a type verifier or SSA verifier.
 
 ## Repository map
 

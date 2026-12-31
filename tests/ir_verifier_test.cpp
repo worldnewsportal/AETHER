@@ -1,0 +1,46 @@
+#include "ir.hpp"
+#include <cassert>
+#include <string>
+#include <vector>
+
+int main() {
+    const std::vector<std::string> valid{
+        "module @aether",
+        "func.begin @main",
+        "%t0 = const.i64 7",
+        "%t1 = const.i64 3",
+        "%t2 = add %t0, %t1",
+        "br_if %t2, Lyes, Lno",
+        "Lyes:",
+        "ret %t2",
+        "Lno:",
+        "ret",
+        "func.end @main"
+    };
+    assert(aether::verify_ir(valid).empty());
+
+    const auto undefined_register = aether::verify_ir({
+        "module @aether", "%t1 = neg %t0"
+    });
+    assert(!undefined_register.empty());
+
+    const auto undefined_label = aether::verify_ir({
+        "module @aether", "br Lmissing"
+    });
+    assert(!undefined_label.empty());
+
+    const auto duplicate_label = aether::verify_ir({
+        "module @aether", "L0:", "L0:"
+    });
+    assert(!duplicate_label.empty());
+
+    const auto duplicate_register = aether::verify_ir({
+        "module @aether", "%t0 = const.i64 1", "%t0 = const.i64 2"
+    });
+    assert(!duplicate_register.empty());
+
+    const auto mismatched_function = aether::verify_ir({
+        "module @aether", "func.begin @first", "func.end @second"
+    });
+    assert(!mismatched_function.empty());
+}

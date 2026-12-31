@@ -1,8 +1,41 @@
 #include "ir.hpp"
+#include <cctype>
 #include <sstream>
+#include <string_view>
+#include <unordered_set>
 #include <utility>
 
 namespace aether {
+namespace {
+std::string trim(std::string_view value) {
+    const auto first = value.find_first_not_of(" \t\r\n");
+    if (first == std::string_view::npos) return {};
+    const auto last = value.find_last_not_of(" \t\r\n");
+    return std::string(value.substr(first, last - first + 1));
+}
+bool register_token(std::string_view text, std::size_t start, std::size_t& end) {
+    if (start + 2 >= text.size() || text[start] != '%' || text[start + 1] != 't' ||
+        !std::isdigit(static_cast<unsigned char>(text[start + 2]))) return false;
+    end = start + 3;
+    while (end < text.size() && std::isdigit(static_cast<unsigned char>(text[end]))) ++end;
+    return true;
+}
+std::string branch_target(std::string_view line, std::size_t ordinal) {
+    const auto first_space = line.find(' ');
+    if (first_space == std::string_view::npos) return {};
+    auto rest = line.substr(first_space + 1);
+    std::size_t item = 0;
+    while (true) {
+        const auto comma = rest.find(',');
+        const auto part = trim(rest.substr(0, comma));
+        if (item == ordinal) return part;
+        if (comma == std::string_view::npos) break;
+        rest.remove_prefix(comma + 1);
+        ++item;
+    }
+    return {};
+}
+}
 std::string IRLowerer::temporary() { return "%t" + std::to_string(next_register_++); }
 std::string IRLowerer::label() { return "L" + std::to_string(next_label_++); }
 void IRLowerer::emit(std::string instruction) { code_.push_back(std::move(instruction)); }
@@ -57,7 +90,6 @@ std::string IRLowerer::expression(const Node& n) {
     }
     return out;
 }
-
 void IRLowerer::block(const Node& n) {
     for (const auto& child : n.children) statement(*child);
 }
@@ -135,8 +167,88 @@ IRResult IRLowerer::lower(const Node& module) {
     code_.clear(); errors_.clear(); next_register_ = 0; next_label_ = 0;
     emit("module @aether");
     statement(module);
+    auto verification_errors = verify_ir(code_);
+    errors_.insert(errors_.end(), verification_errors.begin(), verification_errors.end());
     return {code_, errors_};
 }
+
+std::vector<std::string> verify_ir(const std::vector<std::string>& instructions) {
+    std::vector<std::string> errors;
+    std::unordered_set<std::string> labels;
+    std::unordered_set<std::string> defined_registers;
+    std::unordered_set<std::string> referenced_labels;
+    std::string active_function;
+    bool saw_module = false;
+
+    for (std::size_t i = 0; i < instructions.size(); ++i) {
+        const auto line = trim(instructions[i]);
+        const auto where = "IR line " + std::to_string(i + 1) + ": ";
+        if (line.empty()) continue;
+        if (line.rfind("module @", 0) == 0) {
+            if (saw_module || i != 0) errors.push_back(where + "unexpected or duplicate module header");
+            saw_module = true;
+            continue;
+        }
+        if (line.rfind("func.begin @", 0) == 0) {
+            const auto name = line.substr(12);
+            if (!active_function.empty()) errors.push_back(where + "nested function definition");
+            if (name.empty()) errors.push_back(where + "function name is missing");
+            active_function = name;
+            continue;
+        }
+        if (line.rfind("func.end @", 0) == 0) {
+            const auto name = line.substr(10);
+            if (active_function.empty()) errors.push_back(where + "function end without function begin");
+            else if (name != active_function) errors.push_back(where + "function end does not match function begin");
+            active_function.clear();
+            continue;
+        }
+        if (line.back() == ':' && line.find(' ') == std::string::npos) {
+            const auto name = line.substr(0, line.size() - 1);
+            if (name.empty()) errors.push_back(where + "empty label");
+            else if (!labels.insert(name).second) errors.push_back(where + "duplicate label '" + name + "'");
+            continue;
+        }
+
+        const auto equals = line.find(" = ");
+        std::string_view uses(line);
+        if (equals != std::string::npos) {
+            const auto destination = trim(std::string_view(line).substr(0, equals));
+            if (destination.rfind("%t", 0) != 0)
+                errors.push_back(where + "instruction result must be a temporary register");
+            else if (!defined_registers.insert(destination).second)
+                errors.push_back(where + "duplicate definition of '" + destination + "'");
+            uses = std::string_view(line).substr(equals + 3);
+        }
+
+        for (std::size_t pos = 0; pos < uses.size();) {
+            std::size_t end = pos;
+            if (register_token(uses, pos, end)) {
+                const auto name = std::string(uses.substr(pos, end - pos));
+                if (!defined_registers.contains(name))
+                    errors.push_back(where + "use of undefined temporary '" + name + "'");
+                pos = end;
+            } else ++pos;
+        }
+
+        if (line.rfind("br ", 0) == 0) {
+            const auto target = branch_target(line, 0);
+            if (target.empty()) errors.push_back(where + "branch target is missing");
+            else referenced_labels.insert(target);
+        } else if (line.rfind("br_if ", 0) == 0) {
+            const auto yes = branch_target(line, 1);
+            const auto no = branch_target(line, 2);
+            if (yes.empty() || no.empty()) errors.push_back(where + "conditional branch requires two targets");
+            else { referenced_labels.insert(yes); referenced_labels.insert(no); }
+        }
+    }
+    if (!saw_module) errors.push_back("IR: missing module header");
+    if (!active_function.empty()) errors.push_back("IR: function '" + active_function + "' is not closed");
+    for (const auto& target : referenced_labels)
+        if (!labels.contains(target)) errors.push_back("IR: branch to undefined label '" + target + "'");
+    return errors;
+}
+
 std::string dump_ir(const IRResult& result) {
     std::ostringstream out;
     for (const auto& instruction : result.instructions) out << instruction << '\n';

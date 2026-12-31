@@ -23,5 +23,10 @@ private:
     void statement(const Node& node);
     void block(const Node& node);
 };
+
+// Structural verifier for the current textual AIR prototype.
+// It checks register definitions/uses, labels, branches and function boundaries.
+// It does not yet perform type checking, dominance analysis or SSA validation.
+std::vector<std::string> verify_ir(const std::vector<std::string>& instructions);
 std::string dump_ir(const IRResult& result);
 }
