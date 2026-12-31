@@ -29,6 +29,11 @@ int main() {
     });
     assert(!undefined_label.empty());
 
+    const auto self_use = aether::verify_ir({
+        "module @aether", "%t0 = neg %t0"
+    });
+    assert(!self_use.empty());
+
     const auto duplicate_label = aether::verify_ir({
         "module @aether", "L0:", "L0:"
     });

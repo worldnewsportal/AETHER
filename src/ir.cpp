@@ -212,15 +212,19 @@ std::vector<std::string> verify_ir(const std::vector<std::string>& instructions)
 
         const auto equals = line.find(" = ");
         std::string_view uses(line);
+        std::string destination;
         if (equals != std::string::npos) {
-            const auto destination = trim(std::string_view(line).substr(0, equals));
-            if (destination.rfind("%t", 0) != 0)
-                errors.push_back(where + "instruction result must be a temporary register");
-            else if (!defined_registers.insert(destination).second)
-                errors.push_back(where + "duplicate definition of '" + destination + "'");
+            destination = trim(std::string_view(line).substr(0, equals));
+            std::size_t destination_end = 0;
+            const bool valid_destination = register_token(destination, 0, destination_end) &&
+                                           destination_end == destination.size();
+            if (!valid_destination)
+                errors.push_back(where + "instruction result must be a valid temporary register");
             uses = std::string_view(line).substr(equals + 3);
         }
 
+        // Validate operands before publishing the result: an instruction cannot
+        // read the temporary it is defining.
         for (std::size_t pos = 0; pos < uses.size();) {
             std::size_t end = pos;
             if (register_token(uses, pos, end)) {
@@ -230,6 +234,9 @@ std::vector<std::string> verify_ir(const std::vector<std::string>& instructions)
                 pos = end;
             } else ++pos;
         }
+        if (!destination.empty() && destination.rfind("%t", 0) == 0 &&
+            !defined_registers.insert(destination).second)
+            errors.push_back(where + "duplicate definition of '" + destination + "'");
 
         if (line.rfind("br ", 0) == 0) {
             const auto target = branch_target(line, 0);
