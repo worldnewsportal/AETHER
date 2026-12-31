@@ -5,12 +5,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_executable(aether
-  src/main.cpp
-  src/lexer.cpp
-  src/parser.cpp
-  src/semantic.cpp
-  src/ir.cpp
-  src/types.cpp
+  src/main.cpp src/lexer.cpp src/parser.cpp src/semantic.cpp src/ir.cpp
+  src/types.cpp src/hir.cpp
 )
 target_include_directories(aether PRIVATE src)
 if(MSVC)
@@ -44,8 +40,8 @@ if(NOT EMSCRIPTEN)
   add_executable(aether_parser_tests tests/parser_test.cpp src/lexer.cpp src/parser.cpp)
   add_executable(aether_ir_verifier_tests tests/ir_verifier_test.cpp src/ir.cpp src/parser.cpp)
   add_executable(aether_type_tests tests/types_test.cpp src/types.cpp)
-
-  foreach(test_target aether_lexer_tests aether_parser_tests aether_ir_verifier_tests aether_type_tests)
+  add_executable(aether_hir_tests tests/hir_test.cpp src/hir.cpp src/types.cpp)
+  foreach(test_target aether_lexer_tests aether_parser_tests aether_ir_verifier_tests aether_type_tests aether_hir_tests)
     target_include_directories(${test_target} PRIVATE src)
     if(MSVC)
       target_compile_options(${test_target} PRIVATE /W4 /permissive-)
@@ -53,9 +49,9 @@ if(NOT EMSCRIPTEN)
       target_compile_options(${test_target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     endif()
   endforeach()
-
   add_test(NAME lexer_unit COMMAND aether_lexer_tests)
   add_test(NAME parser_unit COMMAND aether_parser_tests)
   add_test(NAME ir_verifier_unit COMMAND aether_ir_verifier_tests)
   add_test(NAME type_context_unit COMMAND aether_type_tests)
+  add_test(NAME hir_unit COMMAND aether_hir_tests)
 endif()
