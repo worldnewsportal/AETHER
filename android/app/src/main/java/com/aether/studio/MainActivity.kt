@@ -5,6 +5,11 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.*
@@ -28,7 +33,7 @@ class MainActivity : Activity() {
   status=TextView(this).apply { textSize=10f;setTextColor(Color.rgb(128,151,171));setPadding(4,0,4,10) }
   val actions=HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled=false }
   val buttons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL }
-  addAction(buttons,"Check"){compile("check")};addAction(buttons,"Lexer"){compile("lex")};addAction(buttons,"AST"){compile("parse")};addAction(buttons,"AIR"){compile("ir")};addAction(buttons,"Save"){saveSource()};addAction(buttons,"Termux"){openTermux()}
+  addAction(buttons,"Check"){compile("check")};addAction(buttons,"Lexer"){compile("lex")};addAction(buttons,"AST"){compile("parse")};addAction(buttons,"AIR"){compile("ir")};addAction(buttons,"Save"){saveSource()};addAction(buttons,"Updates"){checkForUpdates()};addAction(buttons,"Termux"){openTermux()}
   actions.addView(buttons)
   editor=EditText(this).apply { gravity=Gravity.TOP or Gravity.START;textSize=13f;typeface=Typeface.MONOSPACE;setTextColor(Color.rgb(220,231,242));setHintTextColor(Color.rgb(104,122,142));hint="Write AETHER source code…";setPadding(12,12,12,12);setBackgroundColor(Color.rgb(13,21,31));minLines=12;isVerticalScrollBarEnabled=true;setHorizontallyScrolling(true) }
   val editScroll=ScrollView(this).apply { isFillViewport=true;addView(editor,ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT)) }
@@ -49,6 +54,40 @@ class MainActivity : Activity() {
  private fun saveSource() {
   try { sourceFile.writeText(editor.text.toString());status.text="SAVED LOCALLY · main.ae";Toast.makeText(this,"Saved main.ae",Toast.LENGTH_SHORT).show() }
   catch(error:Exception) { Toast.makeText(this,"Save failed: "+error.message,Toast.LENGTH_LONG).show() }
+ }
+ private fun checkForUpdates() {
+  status.text="CHECKING GITHUB RELEASES…"
+  Thread {
+   var connection:HttpURLConnection?=null
+   try {
+    connection=(URL("https://api.github.com/repos/worldnewsportal/AETHER/releases/latest").openConnection() as HttpURLConnection).apply {
+     requestMethod="GET"; connectTimeout=10000; readTimeout=10000
+     setRequestProperty("Accept","application/vnd.github+json")
+     setRequestProperty("X-GitHub-Api-Version","2022-11-28")
+    }
+    if(connection.responseCode !in 200..299) throw IllegalStateException("No published release found (HTTP "+connection.responseCode+")")
+    val release=JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+    val tag=release.optString("tag_name","")
+    val page=release.optString("html_url","https://github.com/worldnewsportal/AETHER/releases")
+    val installed=packageManager.getPackageInfo(packageName,0).versionName ?: "unknown"
+    Handler(Looper.getMainLooper()).post {
+     status.text="GITHUB RELEASE · "+tag
+     if(tag.isBlank() || tag=="v"+installed || tag==installed) {
+      Toast.makeText(this,"AETHER Studio is up to date ("+installed+")",Toast.LENGTH_LONG).show()
+     } else {
+      android.app.AlertDialog.Builder(this).setTitle("AETHER update available")
+       .setMessage("Installed: "+installed+"\\nLatest repository release: "+tag+"\\n\\nThe release contains the IDE and compiler built from the AETHER repository.")
+       .setNegativeButton("Later",null)
+       .setPositiveButton("View update") { _,_ -> startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(page))) }.show()
+     }
+    }
+   } catch(error:Exception) {
+    Handler(Looper.getMainLooper()).post {
+     status.text="UPDATE CHECK FAILED"
+     Toast.makeText(this,"Could not check GitHub: "+(error.message ?: "network error"),Toast.LENGTH_LONG).show()
+    }
+   } finally { connection?.disconnect() }
+  }.start()
  }
  private fun openTermux() {
   val intent=Intent("com.termux.RUN_COMMAND").apply {
