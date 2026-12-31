@@ -1,0 +1,28 @@
+#pragma once
+#include "ast.hpp"
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace aether {
+struct SemanticResult { std::vector<std::string> errors; };
+class SemanticAnalyzer {
+public:
+    SemanticResult analyze(const Node& module);
+private:
+    struct Symbol { std::string type; bool mutable_binding{false}; };
+    struct FunctionInfo { std::vector<std::string> parameters; std::string result{"void"}; };
+    std::vector<std::unordered_map<std::string, Symbol>> scopes_;
+    std::unordered_map<std::string, FunctionInfo> functions_;
+    std::vector<std::string> errors_;
+    std::string current_return_{"void"};
+    void error(const Node& node, const std::string& message);
+    void push_scope();
+    void pop_scope();
+    bool define(const std::string& name, Symbol symbol, const Node& node);
+    const Symbol* lookup(const std::string& name) const;
+    std::string expression_type(const Node& node);
+    void statement(const Node& node);
+    void predeclare_functions(const Node& module);
+};
+}
