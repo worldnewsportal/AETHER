@@ -2,6 +2,8 @@
 
 Status: **Done** means implemented and covered by the current CI; **In progress** means implementation exists but coverage or hardening remains; **Planned** means not implemented.
 
+The project's independence boundaries and allowed external infrastructure are defined in [Toolchain Independence Policy](docs/architecture/toolchain-independence.md).
+
 ## M0 — Foundation
 - [x] Repository structure, initial specification and C++23 bootstrap build
 - [x] Lexer with source locations and indentation tokens
@@ -23,24 +25,30 @@ Status: **Done** means implemented and covered by the current CI; **In progress*
 - [ ] Comprehensive semantic positive/negative tests
 
 ## M3 — Custom intermediate representation
-- [ ] Typed AETHER IR and verifier
+- [x] Initial textual AIR lowering prototype
+- [ ] Typed AIR and structural verifier
 - [ ] Control-flow graph and SSA
-- [ ] Optimization passes
+- [ ] Optimization passes and pass manager
+- [ ] AIR serialization and compatibility policy
 
 ## M4 — Execution and native compilation
-- [ ] Custom bytecode and VM
-- [ ] Runtime ABI
-- [ ] Native AArch64 and x86-64 code generators
-- [ ] Object writer and linker strategy
+- [ ] Define target-independent runtime semantics and ABI
+- [ ] Initial native backend integration (LLVM is permitted)
+- [ ] Object emission and platform-linker integration
+- [ ] Native AArch64 and x86-64 target support with executable tests
+- [ ] Runtime implementation and runtime conformance tests
+- [ ] Evaluate whether a custom machine-code backend is worth the maintenance cost
 
 ## M5 — Ecosystem
 - [ ] Standard library and package manager
-- [ ] Debugger, formatter and language server
+- [ ] Debugger integration, formatter and language server
 - [ ] Generics, user-defined types, ownership and concurrency
 
 ## M6 — Self-hosting and platforms
 - [ ] Compiler implementation in AETHER
-- [ ] Reproducible self-hosted bootstrap
+- [ ] Bootstrap compiler builds the AETHER compiler
+- [ ] Self-hosted compiler rebuilds itself with reproducibility checks
 - [ ] WebAssembly and platform SDKs
+- [ ] Document platform-specific system and ABI dependencies
 
-AETHER is not yet a complete compiler, native compiler, self-hosted language, or production-ready platform. A milestone is not complete until code, tests and documentation agree.
+AETHER is not yet a complete compiler, native compiler, self-hosted language or production-ready platform. A milestone is not complete until code, tests and documentation agree.

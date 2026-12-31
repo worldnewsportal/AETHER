@@ -1,17 +1,20 @@
 # AETHER
 
-AETHER is an independent, general-purpose programming-language project. Its long-term goals are a self-hosted compiler, native code generation, a runtime, a standard library, and cross-platform SDKs.
+AETHER is an independent, general-purpose programming-language project. It has its own language specification, syntax, compiler front end, semantic analysis and intermediate representation. Its long-term goals include a self-hosted compiler, native compilation, a runtime, a standard library and cross-platform tooling.
 
-> **Current status:** early C++23 bootstrap compiler. The repository contains a lexer, recursive-descent parser/AST, an initial semantic analyzer, and a first textual AIR lowering pass. It is not yet a complete compiler, native compiler, self-hosted implementation, or production language.
+> **Current status:** early C++23 bootstrap compiler. The repository contains a lexer, recursive-descent parser/AST, an initial semantic analyzer and a first textual AIR lowering pass. It is not yet a complete compiler, native compiler, self-hosted implementation or production language.
 
 ## Design principles
 
-- Python-inspired, indentation-sensitive syntax with a language specification owned by this project.
-- Static typing with inference as a design goal.
-- A custom compiler pipeline and custom intermediate representation.
-- No LLVM or GCC as AETHER code-generation backends.
-- Bootstrap tools are temporary implementation tools; the eventual compiler is intended to be self-hosted.
+- AETHER owns its syntax, grammar, type system and language semantics.
+- The lexer, parser, semantic analyzer, compiler driver and AIR are AETHER project components.
+- AETHER source programs are not defined as Python, JavaScript, C or C++ programs and are not transpiled to those languages.
+- Mature external infrastructure is allowed for expensive low-level tasks. LLVM may be used as the initial native code-generation backend; platform linkers and debugging tools may also be integrated.
+- External backend use is a documented toolchain dependency, not a claim that the language itself is built on that backend.
+- The compiler is currently bootstrapped in C++23. Self-hosting is a future milestone, not a current property.
 - Native targets and platform SDKs are added only when tested on real target environments.
+
+The exact boundary between AETHER-owned components and permitted external infrastructure is documented in [Toolchain Independence Policy](docs/architecture/toolchain-independence.md).
 
 ## Build and test
 
@@ -36,7 +39,7 @@ ctest --test-dir build --output-on-failure
 ## Repository map
 
 - `docs/spec/`: normative language design.
-- `docs/architecture/`: compiler, semantic analysis and AIR design.
+- `docs/architecture/`: compiler, semantic analysis, AIR and toolchain architecture.
 - `src/`: bootstrap compiler implementation.
 - `examples/`: AETHER source examples.
 - `tests/`: automated tests and test plans.
@@ -44,7 +47,7 @@ ctest --test-dir build --output-on-failure
 
 ## Independence statement
 
-AETHER source programs are not translated to Python, JavaScript, C, or C++. The current bootstrap compiler is implemented in C++23 so it can run as a native host tool. This is a bootstrap implementation dependency, not the target language semantics. Full independence requires a self-hosted compiler and independently implemented runtime and backends; those milestones are not complete.
+AETHER already has a project-owned language specification, lexer, parser, semantic analyzer and initial AIR lowering. The current compiler host is C++23, and native code generation has not yet been implemented. The project permits LLVM as a possible initial backend and platform linkers as integration components. Therefore AETHER is an independently designed language with its own early compiler front end, but it is **not yet self-hosted and does not yet have a complete independent native toolchain**.
 
 ## License
 
