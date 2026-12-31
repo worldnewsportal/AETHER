@@ -8,6 +8,22 @@ namespace {
 std::string annotation(const std::string& value) { const auto p=value.find(':');return p==std::string::npos?std::string{}:value.substr(p+1); }
 std::string function_result(const std::string& value) { const auto p=value.find("->");return p==std::string::npos?"void":value.substr(p+2); }
 std::string function_name(const std::string& value) { return value.substr(0,value.find("->")); }
+std::string generic_parameter_name(const std::string& value) {
+    return value.substr(0,value.find(':'));
+}
+std::vector<std::string> generic_parameter_traits(const std::string& value) {
+    std::vector<std::string> result;
+    const auto colon=value.find(':');
+    if(colon==std::string::npos)return result;
+    std::size_t start=colon+1;
+    while(start<value.size()){
+        const auto separator=value.find('+',start);
+        result.push_back(trim_type(value.substr(start,separator==std::string::npos?std::string::npos:separator-start)));
+        if(separator==std::string::npos)break;
+        start=separator+1;
+    }
+    return result;
+}
 std::string trim_type(std::string value) {
     const auto first=value.find_first_not_of(" \\t\\r\\n");
     if(first==std::string::npos)return {};
@@ -46,7 +62,7 @@ void SemanticAnalyzer::pop_scope(){if(!scopes_.empty())scopes_.pop_back();}
 bool SemanticAnalyzer::define(const std::string& name,Symbol symbol,const Node& n){if(scopes_.empty())push_scope();auto& scope=scopes_.back();if(scope.contains(name)){error(n,"duplicate declaration of '"+name+"' in this scope");return false;}scope.emplace(name,std::move(symbol));return true;}
 const SemanticAnalyzer::Symbol* SemanticAnalyzer::lookup(const std::string& name) const {for(auto it=scopes_.rbegin();it!=scopes_.rend();++it){auto found=it->find(name);if(found!=it->end())return &found->second;}return nullptr;}
 void SemanticAnalyzer::validate_type(const std::string& type,const std::vector<std::string>& generic_parameters,const Node& node){
-    if(std::find(generic_parameters.begin(),generic_parameters.end(),type)!=generic_parameters.end())return;
+    for(const auto& parameter:generic_parameters)if(generic_parameter_name(parameter)==type)return;
     const auto constructor=generic_constructor(type);
     if(constructor.empty()){
         if(type=="i64"||type=="f64"||type=="bool"||type=="string"||type=="void")return;
@@ -97,10 +113,40 @@ void SemanticAnalyzer::predeclare_types(const Node& module){
         }
     }
 }
+void SemanticAnalyzer::predeclare_traits(const Node& module){
+    for(const auto& child:module.children)if(child->kind==NodeKind::TraitDecl){
+        if(!traits_.insert(child->value).second)error(*child,"duplicate trait declaration '"+child->value+"'");
+    }
+}
+void SemanticAnalyzer::predeclare_impls(const Node& module){
+    for(const auto& child:module.children)if(child->kind==NodeKind::ImplDecl){
+        const auto separator=child->value.find(" for ");
+        if(separator==std::string::npos){error(*child,"malformed trait implementation declaration");continue;}
+        const auto trait=child->value.substr(0,separator);
+        const auto target=child->value.substr(separator+6);
+        if(!traits_.contains(trait)){error(*child,"unknown trait '"+trait+"'");continue;}
+        validate_type(target,{},*child);
+        const auto key=trait+"|"+target;
+        if(!trait_implementations_.insert(key).second)error(*child,"duplicate implementation of trait '"+trait+"' for '"+target+"'");
+    }
+}
 void SemanticAnalyzer::predeclare_functions(const Node& module){
     for(const auto& child:module.children)if(child->kind==NodeKind::Function){
         FunctionInfo info;info.result=function_result(child->value);
-        for(const auto& c:child->children){if(c->kind==NodeKind::TypeParameter)info.generic_parameters.push_back(c->value);else if(c->kind==NodeKind::Parameter)info.parameters.push_back(annotation(c->value));}
+        for(const auto& c:child->children){
+            if(c->kind==NodeKind::TypeParameter){
+                const auto parameter=generic_parameter_name(c->value);
+                if(std::find(info.generic_parameters.begin(),info.generic_parameters.end(),parameter)!=info.generic_parameters.end()){
+                    error(*c,"duplicate generic type parameter '"+parameter+"'");
+                    continue;
+                }
+                info.generic_parameters.push_back(parameter);
+                for(const auto& trait:generic_parameter_traits(c->value)){
+                    if(!traits_.contains(trait))error(*c,"unknown trait bound '"+trait+"'");
+                    else info.constraints[parameter].push_back(trait);
+                }
+            }else if(c->kind==NodeKind::Parameter)info.parameters.push_back(annotation(c->value));
+        }
         for(const auto& c:child->children)if(c->kind==NodeKind::Parameter)validate_type(annotation(c->value),info.generic_parameters,*c);
         validate_type(info.result,info.generic_parameters,*child);
         if(functions_.contains(function_name(child->value)))error(*child,"duplicate function declaration");else functions_.emplace(function_name(child->value),std::move(info));
@@ -203,6 +249,19 @@ std::string SemanticAnalyzer::expression_type(const Node& n){
                 error(*arguments[i],"argument type mismatch: expected "+substitute(f->second.parameters[i],inferred)+", got "+actual);
         }
         for(const auto& parameter:f->second.generic_parameters)if(!inferred.contains(parameter))error(n,"cannot infer generic type parameter '"+parameter+"' for function '"+name+"'");
+        for(const auto& [parameter, required_traits]:f->second.constraints){
+            const auto actual=inferred.find(parameter);
+            if(actual==inferred.end())continue;
+            for(const auto& trait:required_traits){
+                bool implemented=trait_implementations_.contains(trait+"|"+actual->second);
+                if(!implemented){
+                    const auto outer=current_generic_constraints_.find(actual->second);
+                    if(outer!=current_generic_constraints_.end())
+                        implemented=std::find(outer->second.begin(),outer->second.end(),trait)!=outer->second.end();
+                }
+                if(!implemented)error(n,"type '"+actual->second+"' does not implement trait '"+trait+"' required by type parameter '"+parameter+"'");
+            }
+        }
         return substitute(f->second.result,inferred);
     }
     default:error(n,"node is not a valid expression");return "<error>";
@@ -212,14 +271,22 @@ void SemanticAnalyzer::statement(const Node& n){
     switch(n.kind){
     case NodeKind::Module:case NodeKind::Block:push_scope();for(const auto& c:n.children)statement(*c);pop_scope();break;
     case NodeKind::StructDecl:break;
+    case NodeKind::TraitDecl:case NodeKind::ImplDecl:case NodeKind::PassStmt:break;
     case NodeKind::LetDecl:case NodeKind::VarDecl:{auto inferred=expression_type(*n.children[0]);auto declared=annotation(n.value);if(!declared.empty()){std::vector<std::string> active_generics;for(const auto& [parameter, value]:current_substitutions_){(void)value;active_generics.push_back(parameter);}validate_type(declared,active_generics,n);if(declared!=inferred&&inferred!="<error>")error(n,"initializer type mismatch: declared "+declared+", inferred "+inferred);}define(n.value.substr(0,n.value.find(':')),{declared.empty()?inferred:declared,n.kind==NodeKind::VarDecl},n);break;}
     case NodeKind::AssignStmt:{const auto* symbol=lookup(n.value);const auto actual=expression_type(*n.children[0]);if(symbol==nullptr)error(n,"cannot assign to unknown name: "+n.value);else{if(!symbol->mutable_binding)error(n,"cannot assign to immutable binding: "+n.value);if(actual!="<error>"&&actual!=symbol->type)error(n,"assignment type mismatch: expected "+symbol->type+", got "+actual);}break;}
     case NodeKind::Function:{
-        const auto old_return=current_return_;const auto old_substitutions=current_substitutions_;current_return_=function_result(n.value);current_substitutions_.clear();const bool was_inside=inside_function_;inside_function_=true;push_scope();
-        for(const auto& c:n.children)if(c->kind==NodeKind::TypeParameter){if(current_substitutions_.contains(c->value))error(*c,"duplicate generic type parameter '"+c->value+"'");else current_substitutions_[c->value]=c->value;}
+        const auto old_return=current_return_;const auto old_substitutions=current_substitutions_;const auto old_constraints=current_generic_constraints_;current_return_=function_result(n.value);current_substitutions_.clear();current_generic_constraints_.clear();const bool was_inside=inside_function_;inside_function_=true;push_scope();
+        for(const auto& c:n.children)if(c->kind==NodeKind::TypeParameter){
+            const auto parameter=generic_parameter_name(c->value);
+            if(current_substitutions_.contains(parameter))error(*c,"duplicate generic type parameter '"+parameter+"");
+            else{
+                current_substitutions_[parameter]=parameter;
+                current_generic_constraints_[parameter]=generic_parameter_traits(c->value);
+            }
+        }
         for(const auto& c:n.children)if(c->kind==NodeKind::Parameter){const auto p=annotation(c->value);define(c->value.substr(0,c->value.find(':')),{p,false},*c);}
         for(const auto& c:n.children)if(c->kind==NodeKind::Block)statement(*c);
-        pop_scope();current_return_=old_return;current_substitutions_=old_substitutions;inside_function_=was_inside;break;
+        pop_scope();current_return_=old_return;current_substitutions_=old_substitutions;current_generic_constraints_=old_constraints;inside_function_=was_inside;break;
     }
     case NodeKind::ReturnStmt:{if(!inside_function_){error(n,"return is only valid inside a function");break;}const auto actual=n.children.empty()?"void":expression_type(*n.children[0]);if(actual!=current_return_&&actual!="<error>")error(n,"return type mismatch: expected "+current_return_+", got "+actual);break;}
     case NodeKind::IfStmt:case NodeKind::WhileStmt:{auto condition=expression_type(*n.children[0]);if(condition!="bool"&&condition!="<error>")error(*n.children[0],"condition must have type bool");for(std::size_t i=1;i<n.children.size();++i)statement(*n.children[i]);break;}
@@ -227,5 +294,5 @@ void SemanticAnalyzer::statement(const Node& n){
     default:error(n,"unsupported statement node");break;
     }
 }
-SemanticResult SemanticAnalyzer::analyze(const Node& module){scopes_.clear();functions_.clear();type_constructors_.clear();errors_.clear();current_return_="void";inside_function_=false;current_substitutions_.clear();push_scope();define("print",{"<builtin>",false},module);predeclare_types(module);predeclare_functions(module);for(const auto& child:module.children)statement(*child);pop_scope();return {std::move(errors_)};}
+SemanticResult SemanticAnalyzer::analyze(const Node& module){scopes_.clear();functions_.clear();type_constructors_.clear();traits_.clear();trait_implementations_.clear();errors_.clear();current_return_="void";inside_function_=false;current_substitutions_.clear();current_generic_constraints_.clear();push_scope();define("print",{"<builtin>",false},module);predeclare_types(module);predeclare_traits(module);predeclare_impls(module);predeclare_functions(module);for(const auto& child:module.children)statement(*child);pop_scope();return {std::move(errors_)};}
 }
