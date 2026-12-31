@@ -26,7 +26,8 @@ The project's independence boundaries and allowed external infrastructure are de
 - [x] Assignment statements with immutable/mutable binding enforcement and type checks
 - [x] Generic function declarations with inferred and explicit type arguments (front-end subset)
 - [x] Generic struct declarations, field type checks and type-constructor arity validation
-- [ ] Trait bounds, associated types, generic methods and complete type validation
+- [x] Marker trait declarations, exact impl registration and generic trait-bound checks (no methods or dynamic dispatch)
+- [ ] Trait methods, associated types, coherence, generic methods and complete type validation
 - [ ] Definite assignment and richer inference
 - [ ] Comprehensive semantic positive/negative tests
 
@@ -55,7 +56,7 @@ The project's independence boundaries and allowed external infrastructure are de
 - [ ] Debugger integration, formatter and language server
 - [x] Browser terminal for existing compiler commands (not an OS shell)
 - [x] Generic functions, explicit/inferred type arguments, generic struct declarations, positional construction and field access (front-end/AIR subset; no native execution or monomorphization)
-- [ ] Enums, traits, ownership and concurrency
+- [ ] Enums, trait methods/associated types, ownership and concurrency
 
 ## M6 — Self-hosting and platforms
 - [ ] Complete and distribute a versioned SDK (compiler, stdlib, package manager and target toolchains)
