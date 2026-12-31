@@ -23,15 +23,16 @@ jobs:
           cmdline-tools-version: "12266719"
           accept-android-sdk-licenses: true
           packages: platform-tools
-      - name: Install Android platform, NDK and CMake
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Install Android platform, emulator, NDK and CMake
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1" "emulator" "system-images;android-35;google_apis;x86_64"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
       - name: Build Kotlin and native Android app
         working-directory: android
         run: gradle --no-daemon clean assembleDebug
-      - name: Verify APK signature, Kotlin activity and native compiler
+      - name: Verify APK signature, Kotlin activity and native libraries
         shell: bash
         run: |
           set -euo pipefail
@@ -40,11 +41,36 @@ jobs:
           unzip -l "$APK" > /tmp/aether-apk-files.txt
           grep -q 'classes.dex' /tmp/aether-apk-files.txt
           grep -q 'lib/arm64-v8a/libaether_android.so' /tmp/aether-apk-files.txt
+          grep -q 'lib/x86_64/libaether_android.so' /tmp/aether-apk-files.txt
           unzip -p "$APK" classes.dex > /tmp/aether-classes.dex
           strings /tmp/aether-classes.dex > /tmp/aether-classes.strings
           grep -q 'com/aether/studio/MainActivity' /tmp/aether-classes.strings
           unzip -p "$APK" AndroidManifest.xml > /tmp/aether-manifest.bin
           test -s /tmp/aether-manifest.bin
+      - name: Boot Android emulator and smoke-test app launch
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "no" | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n aether-ci -k "system-images;android-35;google_apis;x86_64" -d pixel_2
+          "$ANDROID_HOME/emulator/emulator" -avd aether-ci -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > /tmp/aether-emulator.log 2>&1 &
+          adb wait-for-device
+          for attempt in $(seq 1 60); do
+            booted="$(adb shell getprop sys.boot_completed | tr -d '\r')"
+            if [ "$booted" = "1" ]; then break; fi
+            sleep 5
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          adb install "android/app/build/outputs/apk/debug/app-debug.apk"
+          adb shell am start -W -n com.aether.studio/.MainActivity | tee /tmp/aether-launch.txt
+          grep -q "Status: ok" /tmp/aether-launch.txt
+          sleep 5
+          adb shell pidof com.aether.studio > /tmp/aether-app-pid.txt
+          test -s /tmp/aether-app-pid.txt
+          adb logcat -d -s AndroidRuntime:E > /tmp/aether-runtime-errors.txt
+          if grep -q "FATAL EXCEPTION" /tmp/aether-runtime-errors.txt; then
+            cat /tmp/aether-runtime-errors.txt
+            exit 1
+          fi
       - name: Generate APK checksum
         run: sha256sum android/app/build/outputs/apk/debug/app-debug.apk > android/app/build/outputs/apk/debug/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
