@@ -7,7 +7,7 @@ namespace aether {
 namespace {
 const std::unordered_map<std::string, TokenKind> keywords{
     {"let",TokenKind::Let},{"var",TokenKind::Var},{"fn",TokenKind::Fn},
-    {"return",TokenKind::Return},{"if",TokenKind::If},{"else",TokenKind::Else},
+    {"return",TokenKind::Return},{"trait",TokenKind::Trait},{"impl",TokenKind::Impl},{"if",TokenKind::If},{"else",TokenKind::Else},
     {"while",TokenKind::While},{"for",TokenKind::For},{"in",TokenKind::In},
     {"true",TokenKind::True},{"false",TokenKind::False},{"and",TokenKind::And},
     {"or",TokenKind::Or},{"not",TokenKind::Not},{"class",TokenKind::Class},
@@ -21,7 +21,7 @@ std::string_view token_name(TokenKind k) {
         AETHER_TOKEN_CASE(End); AETHER_TOKEN_CASE(Newline); AETHER_TOKEN_CASE(Indent);
         AETHER_TOKEN_CASE(Dedent); AETHER_TOKEN_CASE(Identifier); AETHER_TOKEN_CASE(Integer);
         AETHER_TOKEN_CASE(Float); AETHER_TOKEN_CASE(String); AETHER_TOKEN_CASE(Let);
-        AETHER_TOKEN_CASE(Var); AETHER_TOKEN_CASE(Fn); AETHER_TOKEN_CASE(Return);
+        AETHER_TOKEN_CASE(Var); AETHER_TOKEN_CASE(Fn); AETHER_TOKEN_CASE(Trait); AETHER_TOKEN_CASE(Impl); AETHER_TOKEN_CASE(Return);
         AETHER_TOKEN_CASE(If); AETHER_TOKEN_CASE(Else); AETHER_TOKEN_CASE(While);
         AETHER_TOKEN_CASE(For); AETHER_TOKEN_CASE(In); AETHER_TOKEN_CASE(True);
         AETHER_TOKEN_CASE(False); AETHER_TOKEN_CASE(And); AETHER_TOKEN_CASE(Or);
