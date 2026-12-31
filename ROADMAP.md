@@ -1,56 +1,46 @@
 # AETHER Roadmap
 
-Status labels: **Done** means implemented and tested in this repository; **In progress** means code exists but acceptance tests are pending; **Planned** means not implemented.
+Status: **Done** means implemented and covered by the current CI; **In progress** means implementation exists but coverage or hardening remains; **Planned** means not implemented.
 
-## M0 — Project and language foundation
-- [x] Repository structure and contribution baseline
-- [x] Initial syntax and semantics specification
-- [x] C++23 bootstrap build configuration
-- [x] Initial lexer with source locations and indentation tokens
-- [ ] Comprehensive lexer unit tests and fuzz tests
+## M0 — Foundation
+- [x] Repository structure, initial specification and C++23 bootstrap build
+- [x] Lexer with source locations and indentation tokens
+- [ ] Broad lexer unit tests and fuzzing
 
-## M1 — Parser and syntax tree
-- [x] Initial AST node model
-- [x] Recursive-descent parser for initial statements and expressions
-- [x] Indentation-based suites
-- [x] Parser diagnostics
-- [ ] Parser error recovery hardening
-- [ ] Golden parser tests and malformed-input tests
-- [ ] Confirm latest GitHub Actions run is green
+## M1 — Parser and AST
+- [x] Initial AST and recursive-descent parser
+- [x] Indentation suites, declarations, functions, conditionals, loops and expressions
+- [x] Parser CLI and CI smoke test
+- [ ] Error recovery hardening and parser golden tests
 
 ## M2 — Semantic analysis
-- [ ] Symbol tables and lexical scopes
-- [ ] Name resolution
-- [ ] Static type system and type inference
-- [ ] Function and module checking
-- [ ] Definite assignment and control-flow checks
+- [x] Lexical scopes and symbol lookup
+- [x] Duplicate declaration and unknown-name diagnostics
+- [x] Primitive expression typing
+- [x] Function signature predeclaration and call checks
+- [x] Condition and return-type checks
+- [ ] Definite assignment, mutability rules and richer inference
+- [ ] Comprehensive semantic positive/negative tests
 
 ## M3 — Custom intermediate representation
-- [ ] Typed AETHER IR
-- [ ] IR verifier
-- [ ] Control-flow graph
-- [ ] SSA conversion
+- [ ] Typed AETHER IR and verifier
+- [ ] Control-flow graph and SSA
 - [ ] Optimization passes
 
 ## M4 — Execution and native compilation
-- [ ] Custom bytecode format and VM
-- [ ] Runtime ABI specification
-- [ ] AArch64 machine-code backend
-- [ ] x86-64 machine-code backend
+- [ ] Custom bytecode and VM
+- [ ] Runtime ABI
+- [ ] Native AArch64 and x86-64 code generators
 - [ ] Object writer and linker strategy
 
-## M5 — Language maturity
-- [ ] Generics, traits/interfaces, enums and structs
-- [ ] Ownership and borrowing model
-- [ ] Async/concurrency model
+## M5 — Ecosystem
 - [ ] Standard library and package manager
 - [ ] Debugger, formatter and language server
+- [ ] Generics, user-defined types, ownership and concurrency
 
 ## M6 — Self-hosting and platforms
-- [ ] Implement compiler components in AETHER
-- [ ] Bootstrap compiler written in AETHER
-- [ ] Reproducible self-hosted compiler builds
-- [ ] WebAssembly target
-- [ ] Android, iOS, Windows, Linux and macOS SDKs
+- [ ] Compiler implementation in AETHER
+- [ ] Reproducible self-hosted bootstrap
+- [ ] WebAssembly and platform SDKs
 
-No milestone is considered complete without automated tests, documentation, and reproducible build instructions. Native code generation and self-hosting are not implemented yet.
+AETHER is not yet a complete compiler, native compiler, self-hosted language, or production-ready platform. A milestone is not complete until code, tests and documentation agree.
