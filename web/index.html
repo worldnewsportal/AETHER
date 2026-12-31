@@ -1,75 +1,80 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#080b12">
-  <meta name="description" content="The official AETHER language workspace. Write, inspect and compile AETHER source in your browser.">
-  <title>AETHER — Language Studio</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://esm.sh/@xterm/xterm@5.5.0/css/xterm.css">
-  <link rel="stylesheet" href="./style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b111a">
+<meta name="description" content="AETHER online IDE — write and inspect AETHER programs in your browser.">
+<title>AETHER Online IDE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://esm.sh/@xterm/xterm@5.5.0/css/xterm.css"><link rel="stylesheet" href="./style.css">
 </head>
-<body>
-  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
-  <header class="topbar">
-    <a class="brand" href="./" aria-label="AETHER home"><span class="brand-mark">A</span><span>AETHER<span class="brand-sub">LANGUAGE STUDIO</span></span></a>
-    <nav><a href="#workspace">Workspace</a><a href="https://github.com/worldnewsportal/AETHER" target="_blank" rel="noreferrer">GitHub ↗</a><a href="https://github.com/worldnewsportal/AETHER/tree/main/docs" target="_blank" rel="noreferrer">Documentation ↗</a></nav>
-    <div class="top-status"><i></i><span id="engineStatus">Loading compiler</span></div>
-  </header>
-  <main>
-    <section class="hero">
-      <div class="eyebrow"><span></span> THE OFFICIAL AETHER DEVELOPMENT ENVIRONMENT</div>
-      <h1>Build beyond<br><em>the ordinary.</em></h1>
-      <p class="hero-copy">A language with its own syntax, compiler front end and intermediate representation. Explore the real AETHER compiler directly in your browser.</p>
-      <div class="hero-actions"><a class="primary-link" href="#workspace">Open language studio <span>↘</span></a><a class="quiet-link" href="https://github.com/worldnewsportal/AETHER" target="_blank" rel="noreferrer">Explore source code ↗</a></div>
-      <div class="hero-meta"><span>PROJECT VERSION <b>0.4.0 · EARLY DEVELOPMENT</b></span><span>COMPILER TARGET <b>WEBASSEMBLY</b></span></div>
-    </section>
-
-    <section class="workspace" id="workspace">
-      <div class="section-heading"><div><div class="eyebrow">01 / INTERACTIVE WORKSPACE</div><h2>AETHER Studio</h2></div><div class="workspace-note">Your code stays in this browser session.</div></div>
-      <div class="ide">
-        <div class="ide-bar"><div class="window-dots"><i></i><i></i><i></i></div><div class="project-name"><span class="folder-icon">▰</span> playground <span class="slash">/</span> main.ae</div><div class="ide-version">AETHER 0.4.0</div></div>
-        <div class="toolbar">
-          <div class="file-tab"><span>◇</span> main.ae <b></b></div>
-          <div class="tool-actions"><button id="sampleBtn" class="tool-button">Load example</button><button id="downloadBtn" class="tool-button">↓ Export</button><button id="runBtn" class="compile-button" disabled><span>▶</span> Compile</button></div>
-        </div>
-        <div class="editor-layout">
-          <div class="editor-wrap"><div id="editor" class="cm-host" aria-label="AETHER source editor"></div></div>
-          <aside class="side-panel"><div class="panel-title">COMPILER PIPELINE</div>
-            <button class="stage active" data-command="check"><span class="stage-num">01</span><span><b>Semantic check</b><small>Types · names · functions</small></span><span class="stage-arrow">↗</span></button>
-            <button class="stage" data-command="lex"><span class="stage-num">02</span><span><b>Lexical analysis</b><small>Tokens and locations</small></span><span class="stage-arrow">↗</span></button>
-            <button class="stage" data-command="parse"><span class="stage-num">03</span><span><b>Syntax tree</b><small>Parser output · AST</small></span><span class="stage-arrow">↗</span></button>
-            <button class="stage" data-command="ir"><span class="stage-num">04</span><span><b>AIR generation</b><small>Intermediate representation</small></span><span class="stage-arrow">↗</span></button>
-            <div class="pipeline-foot"><span class="pulse"></span><span id="pipelineStatus">Compiler initialising…</span></div>
-          </aside>
-        </div>
-        <div class="console">
-          <div class="console-head"><div><span class="console-dot"></span> OUTPUT</div><div class="console-controls"><span id="resultLabel">READY</span><button id="clearBtn" aria-label="Clear output">Clear</button></div></div>
-          <pre id="output" aria-live="polite">AETHER Studio is preparing the WebAssembly compiler…</pre>
-        </div>
-        <div class="ide-foot"><span><i class="tiny-green"></i><span id="bottomStatus">Initialising</span></span><span>UTF-8 <b>·</b> AETHER <b>·</b> Browser compiler</span></div>
-        <section class="terminal" aria-label="AETHER integrated terminal">
-          <div class="terminal-head"><div><span class="terminal-indicator"></span> AETHER TERMINAL <span class="terminal-subtitle">XTERM.JS · BROWSER RUNTIME</span></div><div class="terminal-actions"><span id="terminalState">LOCAL WORKSPACE</span><button id="terminalClear" type="button">Clear</button><button id="terminalHelp" type="button">Help</button></div></div>
-          <div id="terminal" class="terminal-emulator" aria-label="Interactive AETHER terminal"></div>
-          <div class="terminal-disclaimer">Browser terminal emulator · no host shell, Linux kernel, or unrestricted device access</div>
-        </section>
-      </div>
-      <p class="capability-note"><strong>Honest capability note.</strong> This workspace runs the repository's actual C++23 bootstrap compiler compiled to WebAssembly. It currently supports lexing, parsing, semantic checking and AIR output. It does not execute AETHER programs or generate native machine code yet.</p>
-    </section>
-
-    <section class="features">
-      <div class="eyebrow">02 / LANGUAGE FOUNDATION</div><h2>One language.<br><em>A growing toolchain.</em></h2>
-      <div class="feature-grid">
-        <article><span>01</span><h3>Own language front end</h3><p>AETHER-owned lexer, parser, syntax tree and early semantic analysis.</p></article>
-        <article><span>02</span><h3>Intermediate representation</h3><p>Inspect the current textual AETHER IR and its control-flow lowering.</p></article>
-        <article><span>03</span><h3>Open development</h3><p>Compiler implementation, specifications, roadmap and tests are developed in public.</p></article>
-      </div>
-    </section>
-  </main>
-  <footer><a class="brand footer-brand" href="./"><span class="brand-mark">A</span><span>AETHER<span class="brand-sub">LANGUAGE STUDIO</span></span></a><span>Designed for the next generation of software.</span><a href="https://github.com/worldnewsportal/AETHER" target="_blank" rel="noreferrer">SOURCE ↗</a></footer>
-  <script type="module" src="./app.js"></script>
-</body>
-</html>
+<body class="ide-page">
+<header class="topbar ide-topbar">
+<a class="brand" href="./"><span class="brand-mark">A</span><span>AETHER<span class="brand-sub">ONLINE IDE</span></span></a>
+<div class="project-breadcrumb"><span>workspace</span><b>/</b><strong>main.ae</strong><i id="dirtyMark"></i></div>
+<div class="top-status"><i></i><span id="engineStatus">Loading compiler</span></div>
+<a class="github-link" href="https://github.com/worldnewsportal/AETHER" target="_blank" rel="noreferrer">GitHub ↗</a>
+</header>
+<main class="ide-shell" id="workspace">
+<div class="ide-toolbar">
+<div class="toolbar-left">
+<button id="newBtn" class="tool-button">＋ New</button>
+<button id="uploadBtn" class="tool-button">↑ Open</button><input id="fileInput" type="file" accept=".ae,.txt" hidden>
+<button id="saveBtn" class="tool-button">Save</button>
+<button id="shareBtn" class="tool-button">Share</button>
+</div>
+<div class="toolbar-right">
+<button id="debugBtn" class="tool-button disabled" disabled title="Debugger is not implemented in the current compiler">Debug</button>
+<button id="stopBtn" class="tool-button disabled" disabled title="No running program process exists yet">Stop</button>
+<button id="runBtn" class="run-button" disabled><span>▶</span> Compile / Check</button>
+</div>
+</div>
+<div class="ide-grid">
+<aside class="file-sidebar">
+<div class="side-heading">PROJECT <button id="sampleBtn" title="Restore starter example">↻</button></div>
+<div class="tree-root">▾ <span class="folder-glyph">▰</span> playground</div>
+<button class="tree-file active"><span>◇</span> main.ae <i id="treeDirty"></i></button>
+<div class="side-divider"></div>
+<div class="side-heading">COMPILER</div>
+<button class="stage active" data-command="check"><span class="stage-num">01</span><span><b>Semantic check</b><small>Types · names · functions</small></span></button>
+<button class="stage" data-command="lex"><span class="stage-num">02</span><span><b>Lexer</b><small>Tokens · locations</small></span></button>
+<button class="stage" data-command="parse"><span class="stage-num">03</span><span><b>Parser / AST</b><small>Syntax structure</small></span></button>
+<button class="stage" data-command="ir"><span class="stage-num">04</span><span><b>AIR</b><small>Intermediate representation</small></span></button>
+<div class="pipeline-foot"><span class="pulse"></span><span id="pipelineStatus">Compiler initialising…</span></div>
+</aside>
+<section class="main-workspace">
+<div class="editor-tabs"><div class="file-tab"><span>◇</span> main.ae <b></b></div><div class="editor-tab-actions"><span id="resultLabel">READY</span><button id="downloadBtn" title="Download source">↓ Export</button></div></div>
+<div class="editor-wrap"><div id="editor" class="cm-host" aria-label="AETHER source editor"></div></div>
+<div class="editor-status"><span id="bottomStatus">Initialising</span><span>Ln 1, Col 1&nbsp;&nbsp; · &nbsp;&nbsp;UTF-8&nbsp;&nbsp; · &nbsp;&nbsp;AETHER</span></div>
+<section class="bottom-panel">
+<div class="bottom-tabs">
+<button class="bottom-tab active" data-panel="compilerPanel">Compiler Output</button>
+<button class="bottom-tab" data-panel="stdinPanel">Standard Input</button>
+<button class="bottom-tab" data-panel="stdoutPanel">stdout</button>
+<button class="bottom-tab" data-panel="stderrPanel">stderr</button>
+<button class="bottom-tab" data-panel="debugPanel">Debug Console</button>
+</div>
+<div id="compilerPanel" class="bottom-content active"><div class="output-toolbar"><span><i class="console-dot"></i> BUILD / DIAGNOSTICS</span><button id="clearBtn">Clear</button></div><pre id="output" aria-live="polite">AETHER compiler is loading…</pre></div>
+<div id="stdinPanel" class="bottom-content"><label for="stdinInput">Program input (stdin)</label><textarea id="stdinInput" placeholder="Input will be connected when AETHER program execution is implemented." disabled></textarea><p class="panel-hint">Standard input UI is reserved for the future runtime. The current compiler does not execute programs.</p></div>
+<div id="stdoutPanel" class="bottom-content"><pre id="stdoutOutput">No program has been executed.</pre></div>
+<div id="stderrPanel" class="bottom-content"><pre id="stderrOutput">No program has been executed.</pre></div>
+<div id="debugPanel" class="bottom-content"><div class="debug-empty">Debugger integration is planned. Breakpoints, stepping, call stack and variable inspection require executable-code generation and debug metadata.</div></div>
+</section>
+</section>
+<aside class="inspector-sidebar">
+<div class="side-heading">DEBUGGER</div>
+<div class="debug-card"><div class="debug-card-title">CALL STACK</div><div class="debug-placeholder">No active program</div></div>
+<div class="debug-card"><div class="debug-card-title">LOCAL VARIABLES</div><div class="debug-placeholder">Waiting for debug session</div></div>
+<div class="debug-card"><div class="debug-card-title">BREAKPOINTS</div><div class="debug-placeholder">No breakpoints</div></div>
+<div class="debug-note">Debugger UI is a planned surface, not an active debugger yet.</div>
+</aside>
+</div>
+<div class="ide-footer"><span><i class="tiny-green"></i><span id="footerStatus">Initialising compiler</span></span><span>AETHER 0.4.0 · BOOTSTRAP COMPILER · WEBASSEMBLY</span></div>
+</main>
+<section class="terminal-section">
+<div class="terminal-head"><div><span class="terminal-indicator"></span> AETHER TERMINAL <span class="terminal-subtitle">XTERM.JS · VIRTUAL WORKSPACE</span></div><div class="terminal-actions"><span id="terminalState">LOCAL WORKSPACE</span><button id="terminalClear" type="button">Clear</button><button id="terminalHelp" type="button">Help</button></div></div>
+<div id="terminal" class="terminal-emulator" aria-label="AETHER terminal"></div>
+<div class="terminal-disclaimer">Isolated browser workspace · not a Linux shell or host operating-system terminal.</div>
+</section>
+<script type="module" src="./app.js"></script>
+</body></html>
