@@ -120,6 +120,9 @@ void IRLowerer::statement(const Node& n) {
     case NodeKind::Module:
     case NodeKind::Block: block(n); break;
     case NodeKind::StructDecl: break;
+    case NodeKind::TraitDecl:
+    case NodeKind::ImplDecl:
+    case NodeKind::PassStmt: break;
     case NodeKind::LetDecl:
     case NodeKind::VarDecl: {
         const auto value = expression(*n.children[0]);
