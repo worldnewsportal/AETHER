@@ -115,7 +115,9 @@ std::string SemanticAnalyzer::expression_type(const Node& n){
     case NodeKind::MemberExpr:{
         if(n.children.empty())return "<error>";
         const auto base_type=expression_type(*n.children[0]);
-        const auto constructor=generic_constructor(base_type);
+        if(base_type=="<error>")return "<error>";
+        auto constructor=generic_constructor(base_type);
+        if(constructor.empty()&&type_constructors_.contains(base_type))constructor=base_type;
         if(constructor.empty()){error(n,"type '"+base_type+"' has no fields");return "<error>";}
         const auto type=type_constructors_.find(constructor);
         if(type==type_constructors_.end()){error(n,"type '"+constructor+"' has no declared fields");return "<error>";}
