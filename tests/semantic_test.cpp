@@ -72,6 +72,10 @@ int main(){
  require(contains(trait_reject.errors,"does not implement trait 'Numeric'"),"generic calls reject types without required trait implementations");
  auto unknown_bound=check("fn identity<T: Missing>(value: T) -> T:\n    return value\n");
  require(contains(unknown_bound.errors,"unknown trait bound 'Missing'"),"unknown generic trait bounds are rejected");
+ auto multiple_bounds=check("trait Numeric:\n    pass\ntrait Copy:\n    pass\nimpl Numeric for i64:\n    pass\nimpl Copy for i64:\n    pass\nfn identity<T: Numeric + Copy>(value: T) -> T:\n    return value\nfn main():\n    let number: i64 = identity(1)\n");
+ require(multiple_bounds.errors.empty(),"all declared generic trait bounds are checked");
+ auto missing_bound=check("trait Numeric:\n    pass\ntrait Copy:\n    pass\nimpl Numeric for i64:\n    pass\nfn identity<T: Numeric + Copy>(value: T) -> T:\n    return value\nfn main():\n    identity(1)\n");
+ require(contains(missing_bound.errors,"does not implement trait 'Copy'"),"each missing trait bound is diagnosed independently");
  auto duplicate_impl=check("trait Numeric:\n    pass\nimpl Numeric for i64:\n    pass\nimpl Numeric for i64:\n    pass\n");
  require(contains(duplicate_impl.errors,"duplicate implementation of trait 'Numeric'"),"duplicate trait implementations are rejected");
  auto uninferred=check("fn make<T>() -> T:\n    return 1\nfn main():\n    make()\n");
