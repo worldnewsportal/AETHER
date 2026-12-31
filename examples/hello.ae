@@ -1,0 +1,6 @@
+# AETHER first lexical example
+fn main():
+    let greeting = "Hello from AETHER"
+    let answer = 42
+    if answer >= 40:
+        print(greeting)
