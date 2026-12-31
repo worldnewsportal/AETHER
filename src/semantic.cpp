@@ -124,7 +124,7 @@ void SemanticAnalyzer::predeclare_impls(const Node& module){
         const auto separator=child->value.find(" for ");
         if(separator==std::string::npos){error(*child,"malformed trait implementation declaration");continue;}
         const auto trait=child->value.substr(0,separator);
-        const auto target=child->value.substr(separator+6);
+        const auto target=child->value.substr(separator+5);
         if(!traits_.contains(trait)){error(*child,"unknown trait '"+trait+"'");continue;}
         validate_type(target,{},*child);
         const auto key=trait+"|"+target;
