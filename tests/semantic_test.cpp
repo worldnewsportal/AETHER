@@ -66,6 +66,14 @@ int main(){
  require(contains(explicit_arity.errors,"expects 2 explicit type arguments"),"explicit generic type argument arity is checked");
  auto nongeneric=check("fn one(value: i64) -> i64:\n    return value\nfn main():\n    one<i64>(1)\n");
  require(contains(nongeneric.errors,"is not generic"),"non-generic functions reject explicit type arguments");
+ auto trait_ok=check("trait Numeric:\n    pass\nimpl Numeric for i64:\n    pass\nimpl Numeric for f64:\n    pass\nfn identity<T: Numeric>(value: T) -> T:\n    return value\nfn relay<U: Numeric>(value: U) -> U:\n    return identity(value)\nfn main():\n    let number: i64 = relay(42)\n");
+ require(trait_ok.errors.empty(),"trait implementations satisfy generic bounds and bounds propagate through generic calls");
+ auto trait_reject=check("trait Numeric:\n    pass\nimpl Numeric for i64:\n    pass\nfn identity<T: Numeric>(value: T) -> T:\n    return value\nfn main():\n    identity(\"not numeric\")\n");
+ require(contains(trait_reject.errors,"does not implement trait 'Numeric'"),"generic calls reject types without required trait implementations");
+ auto unknown_bound=check("fn identity<T: Missing>(value: T) -> T:\n    return value\n");
+ require(contains(unknown_bound.errors,"unknown trait bound 'Missing'"),"unknown generic trait bounds are rejected");
+ auto duplicate_impl=check("trait Numeric:\n    pass\nimpl Numeric for i64:\n    pass\nimpl Numeric for i64:\n    pass\n");
+ require(contains(duplicate_impl.errors,"duplicate implementation of trait 'Numeric'"),"duplicate trait implementations are rejected");
  auto uninferred=check("fn make<T>() -> T:\n    return 1\nfn main():\n    make()\n");
  require(contains(uninferred.errors,"cannot infer generic type parameter"),"uninferred generic parameters are diagnosed");
  std::cout<<"AETHER semantic tests: OK\n";return 0;
