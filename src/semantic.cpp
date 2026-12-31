@@ -138,6 +138,11 @@ std::string SemanticAnalyzer::expression_type(const Node& n){
             return "void";
         }
         std::vector<const Node*> explicit_types;
+        std::vector<const Node*> arguments;
+        for(std::size_t i=1;i<n.children.size();++i){
+            if(n.children[i]->kind==NodeKind::TypeArgument)explicit_types.push_back(n.children[i].get());
+            else arguments.push_back(n.children[i].get());
+        }
         if(const auto type=type_constructors_.find(name);type!=type_constructors_.end()){
             const auto& info=type->second;
             std::unordered_map<std::string,std::string> inferred;
@@ -176,12 +181,6 @@ std::string SemanticAnalyzer::expression_type(const Node& n){
             return result;
         }
         auto f=functions_.find(name);if(f==functions_.end()){error(n,"unknown function '"+name+"'");return "<error>";}
-                std::vector<const Node*> arguments;
-        for(std::size_t i=1;i<n.children.size();++i){
-            if(n.children[i]->kind==NodeKind::TypeArgument)explicit_types.push_back(n.children[i].get());
-            else arguments.push_back(n.children[i].get());
-        }
-        if(name=="print"&&!explicit_types.empty())error(n,"builtin 'print' does not accept explicit generic type arguments");
         const auto count=arguments.size();
         if(count!=f->second.parameters.size())error(n,"function '"+name+"' expects "+std::to_string(f->second.parameters.size())+" arguments, got "+std::to_string(count));
         std::unordered_map<std::string,std::string> inferred;
