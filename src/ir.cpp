@@ -2,6 +2,7 @@
 #include <cctype>
 #include <sstream>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -35,7 +36,19 @@ std::string branch_target(std::string_view line, std::size_t ordinal) {
     }
     return {};
 }
+std::vector<std::string> register_operands(std::string_view text) {
+    std::vector<std::string> result;
+    for (std::size_t pos = 0; pos < text.size();) {
+        std::size_t end = pos;
+        if (register_token(text, pos, end)) {
+            result.emplace_back(text.substr(pos, end - pos));
+            pos = end;
+        } else ++pos;
+    }
+    return result;
 }
+}
+
 std::string IRLowerer::temporary() { return "%t" + std::to_string(next_register_++); }
 std::string IRLowerer::label() { return "L" + std::to_string(next_label_++); }
 void IRLowerer::emit(std::string instruction) { code_.push_back(std::move(instruction)); }
@@ -222,9 +235,6 @@ std::vector<std::string> verify_ir(const std::vector<std::string>& instructions)
                 errors.push_back(where + "instruction result must be a valid temporary register");
             uses = std::string_view(line).substr(equals + 3);
         }
-
-        // Validate operands before publishing the result: an instruction cannot
-        // read the temporary it is defining.
         for (std::size_t pos = 0; pos < uses.size();) {
             std::size_t end = pos;
             if (register_token(uses, pos, end)) {
@@ -253,6 +263,73 @@ std::vector<std::string> verify_ir(const std::vector<std::string>& instructions)
     if (!active_function.empty()) errors.push_back("IR: function '" + active_function + "' is not closed");
     for (const auto& target : referenced_labels)
         if (!labels.contains(target)) errors.push_back("IR: branch to undefined label '" + target + "'");
+    return errors;
+}
+
+std::vector<std::string> verify_typed_ir(const std::vector<std::string>& instructions) {
+    std::vector<std::string> errors = verify_ir(instructions);
+    std::unordered_map<std::string, std::string> register_types;
+    const auto type_of = [&](const std::string& reg) -> std::string {
+        const auto it = register_types.find(reg);
+        return it == register_types.end() ? std::string{} : it->second;
+    };
+    for (std::size_t i = 0; i < instructions.size(); ++i) {
+        const auto line = trim(instructions[i]);
+        const auto where = "Typed AIR line " + std::to_string(i + 1) + ": ";
+        if (line.empty()) continue;
+        if (line.rfind("br_if ", 0) == 0) {
+            const auto condition = branch_target(line, 0);
+            if (condition.empty() || type_of(condition) != "bool")
+                errors.push_back(where + "conditional branch condition must have type bool");
+            continue;
+        }
+        const auto equals = line.find(" = ");
+        if (equals == std::string::npos) continue;
+        const auto destination = trim(std::string_view(line).substr(0, equals));
+        const auto rhs = trim(std::string_view(line).substr(equals + 3));
+        const auto space = rhs.find(' ');
+        const auto opcode = rhs.substr(0, space);
+        const auto operands = space == std::string::npos ? std::vector<std::string>{}
+            : register_operands(std::string_view(rhs).substr(space + 1));
+        std::string result_type;
+        const auto require_operands = [&](const std::string& expected, std::size_t count) {
+            if (operands.size() != count) errors.push_back(where + opcode + " expects " + std::to_string(count) + " register operand(s)");
+            for (const auto& operand : operands)
+                if (type_of(operand) != expected)
+                    errors.push_back(where + opcode + " requires " + expected + " operands; " + operand + " has type " + (type_of(operand).empty() ? "<unknown>" : type_of(operand)));
+        };
+        if (opcode == "const.i64") result_type = "i64";
+        else if (opcode == "const.f64") result_type = "f64";
+        else if (opcode == "const.bool") result_type = "bool";
+        else if (opcode == "const.string") result_type = "string";
+        else if (opcode == "add.i64" || opcode == "sub.i64" || opcode == "mul.i64" || opcode == "div.i64" || opcode == "rem.i64") {
+            require_operands("i64", 2); result_type = "i64";
+        } else if (opcode == "add.f64" || opcode == "sub.f64" || opcode == "mul.f64" || opcode == "div.f64") {
+            require_operands("f64", 2); result_type = "f64";
+        } else if (opcode == "cmp.eq.i64" || opcode == "cmp.ne.i64" || opcode == "cmp.lt.i64" || opcode == "cmp.le.i64" || opcode == "cmp.gt.i64" || opcode == "cmp.ge.i64") {
+            require_operands("i64", 2); result_type = "bool";
+        } else if (opcode == "cmp.eq.f64" || opcode == "cmp.ne.f64" || opcode == "cmp.lt.f64" || opcode == "cmp.le.f64" || opcode == "cmp.gt.f64" || opcode == "cmp.ge.f64") {
+            require_operands("f64", 2); result_type = "bool";
+        } else if (opcode == "and.bool" || opcode == "or.bool") {
+            require_operands("bool", 2); result_type = "bool";
+        } else if (opcode == "not.bool") {
+            require_operands("bool", 1); result_type = "bool";
+        } else if (opcode == "neg.i64") {
+            require_operands("i64", 1); result_type = "i64";
+        } else if (opcode == "neg.f64") {
+            require_operands("f64", 1); result_type = "f64";
+        } else if (opcode.rfind("add", 0) == 0 || opcode.rfind("sub", 0) == 0 ||
+                   opcode.rfind("mul", 0) == 0 || opcode.rfind("div", 0) == 0 ||
+                   opcode.rfind("cmp.", 0) == 0 || opcode == "and" || opcode == "or" ||
+                   opcode == "not" || opcode == "neg") {
+            errors.push_back(where + "untyped or unsupported typed opcode '" + opcode + "'");
+        }
+        if (!result_type.empty()) {
+            if (register_types.contains(destination))
+                errors.push_back(where + "duplicate typed definition of '" + destination + "'");
+            else register_types.emplace(destination, std::move(result_type));
+        }
+    }
     return errors;
 }
 
