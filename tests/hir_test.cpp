@@ -35,6 +35,24 @@ int main() {
     require(!aether::verify_hir(duplicate, types).valid(),
             "duplicate value definitions are rejected");
 
+    auto wrong_return_type = valid;
+    wrong_return_type.instructions.back().type = types.f64_type();
+    require(!aether::verify_hir(wrong_return_type, types).valid(),
+            "return instruction type must match function signature");
+
+    auto extra_arithmetic_operand = valid;
+    extra_arithmetic_operand.instructions[2].operands.push_back({0});
+    require(!aether::verify_hir(extra_arithmetic_operand, types).valid(),
+            "arithmetic instructions reject extra operands");
+
+    auto extra_comparison_operand = valid;
+    extra_comparison_operand.instructions[2] = {
+        aether::HirOpcode::CompareEqual, {2}, types.bool_type(), {{0}, {1}, {0}}, {}
+    };
+    extra_comparison_operand.instructions.back().type = types.bool_type();
+    require(!aether::verify_hir(extra_comparison_operand, types).valid(),
+            "comparison instructions reject extra operands");
+
     auto missing_return = valid;
     missing_return.instructions.pop_back();
     require(!aether::verify_hir(missing_return, types).valid(),
