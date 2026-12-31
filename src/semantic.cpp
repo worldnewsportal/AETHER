@@ -110,12 +110,13 @@ void SemanticAnalyzer::statement(const Node& n) {
     }
     case NodeKind::Function:{
         const auto name=n.value.substr(0,n.value.find("->"));
-        auto old=current_return_;current_return_=function_result(n.value);push_scope();
+        auto old=current_return_;current_return_=function_result(n.value);const bool was_inside_function=inside_function_;inside_function_=true;push_scope();
         for(const auto& c:n.children)if(c->kind==NodeKind::Parameter)define(c->value.substr(0,c->value.find(':')),{annotation(c->value),false},*c);
         for(const auto& c:n.children)if(c->kind==NodeKind::Block)statement(*c);
-        pop_scope();current_return_=old;(void)name;break;
+        pop_scope();current_return_=old;inside_function_=was_inside_function;(void)name;break;
     }
     case NodeKind::ReturnStmt:{
+        if(!inside_function_){error(n,"return is only valid inside a function");break;}
         const auto actual=n.children.empty()?"void":expression_type(*n.children[0]);
         if(actual!=current_return_&&actual!="<error>")error(n,"return type mismatch: expected "+current_return_+", got "+actual);
         break;
@@ -129,7 +130,7 @@ void SemanticAnalyzer::statement(const Node& n) {
     }
 }
 SemanticResult SemanticAnalyzer::analyze(const Node& module){
-    scopes_.clear();functions_.clear();errors_.clear();current_return_="void";
+    scopes_.clear();functions_.clear();errors_.clear();current_return_="void";inside_function_=false;
     push_scope();
     define("print",{"<builtin>",false},module);
     predeclare_functions(module);
