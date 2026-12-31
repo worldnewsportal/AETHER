@@ -9,7 +9,7 @@ import { AetherProjectDatabase, createProject, addProjectFile, updateProjectFile
 const starter = ["# Welcome to AETHER","fn main():","    let greeting = \"Hello from AETHER\"","    let answer = 42","    if answer >= 40:","        print(greeting)",""].join("\n");
 const projectDatabase=new AetherProjectDatabase();
 let project=createProject("AETHER Playground",{"main.ae":starter});
-let activeFilePath="main.ae", projectLoaded=false, projectSaveTimer=null;
+let activeFilePath="main.ae", projectLoaded=false, projectSaveTimer=null, openFilePaths=["main.ae"];
 let compiler=null, editor=null, selectedCommand="check", busy=false, capturedOut=[], capturedErr=[];
 const output=document.querySelector("#output"), runButton=document.querySelector("#runBtn");
 const engineStatus=document.querySelector("#engineStatus"), pipelineStatus=document.querySelector("#pipelineStatus"), bottomStatus=document.querySelector("#bottomStatus"), resultLabel=document.querySelector("#resultLabel");
@@ -21,6 +21,20 @@ async function saveProject(){
   try{if(!editor)return;if(activeFilePath&&Object.hasOwn(project.files,activeFilePath))updateProjectFile(project,activeFilePath,editor.state.doc.toString());project.activeFile=activeFilePath||null;await projectDatabase.put(project);projectLoaded=true;setDirty(false);resultLabel.textContent="SAVED";footerStatus.textContent="Project saved locally (IndexedDB)";}
   catch(error){showOutput("Project save failed: "+error.message);activatePanel("compilerPanel");resultLabel.textContent="SAVE ERROR";}
 }
+function renderOpenTabs(){
+  const host=document.querySelector("#openFileTabs");if(!host)return;host.replaceChildren();
+  for(const path of openFilePaths){
+    const tab=document.createElement("div");tab.className="file-tab"+(path===activeFilePath?" active":"");tab.title=path;
+    const open=document.createElement("button");open.type="button";open.className="file-tab-open";open.dataset.tabPath=path;open.textContent="◇ "+path;
+    const close=document.createElement("button");close.type="button";close.className="file-tab-close";close.dataset.closeTab=path;close.textContent="×";close.title="Close tab";
+    tab.append(open,close);host.append(tab);
+  }
+}
+document.querySelector("#openFileTabs")?.addEventListener("click",async event=>{
+  const close=event.target.closest("[data-close-tab]");
+  if(close){const path=close.dataset.closeTab;if(openFilePaths.length===1)return;openFilePaths=openFilePaths.filter(p=>p!==path);if(activeFilePath===path){const next=openFilePaths.at(-1);await openProjectFile(next);}else renderOpenTabs();return;}
+  const open=event.target.closest("[data-tab-path]");if(open)await openProjectFile(open.dataset.tabPath);
+});
 function renderProjectTree(){
   const host=document.querySelector("#projectTree");if(!host)return;host.replaceChildren();
   for(const directory of projectDirectories(project)){const row=document.createElement("div");row.className="project-tree-folder";row.style.paddingLeft=(8+directory.split("/").length*10)+"px";row.textContent="▰ "+directory.split("/").at(-1);host.append(row);}
@@ -34,10 +48,10 @@ function renderProjectTree(){
 }
 function syncActiveFile(){if(editor&&Object.hasOwn(project.files,activeFilePath))updateProjectFile(project,activeFilePath,editor.state.doc.toString());}
 async function openProjectFile(path,shouldSync=true){
-  if(!Object.hasOwn(project.files,path))return;if(shouldSync)syncActiveFile();activeFilePath=path;project.activeFile=path;
+  if(!Object.hasOwn(project.files,path))return;if(shouldSync)syncActiveFile();activeFilePath=path;project.activeFile=path;if(!openFilePaths.includes(path))openFilePaths.push(path);
   editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:project.files[path]}});
   document.querySelector(".project-breadcrumb strong").textContent=path;
-  document.querySelector(".file-tab").innerHTML="<span>◇</span> "+path+" <b></b>";
+  renderOpenTabs();
   renderProjectTree();setDirty(false);resultLabel.textContent="SAVED";editor.focus();
 }
 async function initializeProjectWorkspace(){
@@ -45,7 +59,7 @@ async function initializeProjectWorkspace(){
     if(!Object.hasOwn(project.files,activeFilePath)){addProjectFile(project,"main.ae",starter);activeFilePath="main.ae";}
     editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:project.files[activeFilePath]}});
     document.querySelector(".project-breadcrumb strong").textContent=activeFilePath;
-    document.querySelector(".file-tab").innerHTML="<span>◇</span> "+activeFilePath+" <b></b>";
+    openFilePaths=[activeFilePath];renderOpenTabs();
     projectLoaded=true;renderProjectTree();setDirty(false);footerStatus.textContent="Project workspace ready · IndexedDB";
   }catch(error){renderProjectTree();footerStatus.textContent="Local storage unavailable";showOutput("IndexedDB unavailable: "+error.message+"\nThe editor remains usable, but durable project saving is unavailable.");}
 }
@@ -56,7 +70,7 @@ document.querySelector("#addFileBtn")?.addEventListener("click",async()=>{
 document.querySelector("#projectTree")?.addEventListener("click",async event=>{
   const open=event.target.closest("[data-open-file]");if(open){await openProjectFile(open.dataset.openFile);return;}
   const rename=event.target.closest("[data-rename-file]");if(rename){const from=rename.dataset.renameFile,to=prompt("Rename or move file to:",from);if(!to||to===from)return;try{syncActiveFile();renameProjectPath(project,from,to);if(activeFilePath===from)activeFilePath=to;await openProjectFile(activeFilePath);await saveProject();}catch(error){alert(error.message);}return;}
-  const remove=event.target.closest("[data-delete-file]");if(remove){const path=remove.dataset.deleteFile;if(!confirm("Delete "+path+" from this project?"))return;try{syncActiveFile();deleteProjectPath(project,path);activeFilePath=project.activeFile||Object.keys(project.files)[0]||"";if(activeFilePath)await openProjectFile(activeFilePath,false);else editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:""}});renderProjectTree();await saveProject();}catch(error){alert(error.message);}}
+  const remove=event.target.closest("[data-delete-file]");if(remove){const path=remove.dataset.deleteFile;if(!confirm("Delete "+path+" from this project?"))return;try{syncActiveFile();deleteProjectPath(project,path);activeFilePath=project.activeFile||Object.keys(project.files)[0]||"";if(activeFilePath)await openProjectFile(activeFilePath,false);else{openFilePaths=[];editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:""}});renderOpenTabs();}renderProjectTree();await saveProject();}catch(error){alert(error.message);}}
 });
 document.querySelector("#saveBtn").addEventListener("click",saveProject);
 document.querySelector("#newBtn").addEventListener("click",async()=>{let index=1,path;do{path=index===1?"new_file.ae":"new_file_"+index+".ae";index++;}while(Object.hasOwn(project.files,path));try{syncActiveFile();addProjectFile(project,path,"");await openProjectFile(path);await saveProject();}catch(error){alert(error.message);}});
@@ -65,7 +79,7 @@ document.querySelector("#fileInput").addEventListener("change",async e=>{const f
 document.querySelector("#shareBtn").addEventListener("click",async()=>{const url=new URL(location.href);url.hash="code="+encodeURIComponent(editor.state.doc.toString());try{await navigator.clipboard.writeText(url.href);resultLabel.textContent="LINK COPIED";}catch{showOutput(url.href);activatePanel("compilerPanel");}});
 document.querySelector("#exportProjectBtn")?.addEventListener("click",async()=>{try{syncActiveFile();const data=serializeProject(project);const blob=new Blob([data],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=(project.name.toLowerCase().replace(/[^a-z0-9]+/g,"-")||"aether-project")+".aether.json";link.click();URL.revokeObjectURL(url);await saveProject();resultLabel.textContent="PROJECT EXPORTED";}catch(error){showOutput("Project export failed: "+error.message);activatePanel("compilerPanel");}});
 document.querySelector("#importProjectBtn")?.addEventListener("click",()=>document.querySelector("#projectInput").click());
-document.querySelector("#projectInput")?.addEventListener("change",async event=>{const file=event.target.files?.[0];if(!file)return;try{const imported=parseProjectDocument(await file.text());if(!confirm("Import project '"+imported.name+"' with "+Object.keys(imported.files).length+" files?"))return;if(await projectDatabase.get(imported.id))imported.id=crypto.randomUUID();project=imported;activeFilePath=project.activeFile||Object.keys(project.files)[0]||"";if(!activeFilePath){addProjectFile(project,"main.ae","");activeFilePath="main.ae";}await projectDatabase.put(project);await openProjectFile(activeFilePath,false);projectLoaded=true;resultLabel.textContent="PROJECT IMPORTED";footerStatus.textContent="Imported project · "+project.name;}catch(error){showOutput("Project import rejected: "+error.message);activatePanel("compilerPanel");resultLabel.textContent="IMPORT ERROR";}finally{event.target.value="";}});
+document.querySelector("#projectInput")?.addEventListener("change",async event=>{const file=event.target.files?.[0];if(!file)return;try{const imported=parseProjectDocument(await file.text());if(!confirm("Import project '"+imported.name+"' with "+Object.keys(imported.files).length+" files?"))return;if(await projectDatabase.get(imported.id))imported.id=crypto.randomUUID();project=imported;activeFilePath=project.activeFile||Object.keys(project.files)[0]||"";openFilePaths=activeFilePath?[activeFilePath]:[];if(!activeFilePath){addProjectFile(project,"main.ae","");activeFilePath="main.ae";}await projectDatabase.put(project);await openProjectFile(activeFilePath,false);projectLoaded=true;resultLabel.textContent="PROJECT IMPORTED";footerStatus.textContent="Imported project · "+project.name;}catch(error){showOutput("Project import rejected: "+error.message);activatePanel("compilerPanel");resultLabel.textContent="IMPORT ERROR";}finally{event.target.value="";}});
 const shared=location.hash.startsWith("#code=")?decodeURIComponent(location.hash.slice(6)):null;
 const stageButtons=[...document.querySelectorAll(".stage")];
 function setStatus(message,ready=false){engineStatus.textContent=message;pipelineStatus.textContent=message;bottomStatus.textContent=message;footerStatus.textContent=message;document.querySelector(".top-status i").style.background=ready?"#80d5ad":"#e3b86a";}
