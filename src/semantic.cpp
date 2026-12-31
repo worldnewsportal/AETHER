@@ -117,7 +117,9 @@ std::string SemanticAnalyzer::expression_type(const Node& n){
             else if(explicit_types.size()!=f->second.generic_parameters.size())
                 error(n,"function '"+name+"' expects "+std::to_string(f->second.generic_parameters.size())+" explicit type arguments, got "+std::to_string(explicit_types.size()));
             else for(std::size_t i=0;i<explicit_types.size();++i){
-                validate_type(explicit_types[i]->value,{},*explicit_types[i]);
+                std::vector<std::string> active_generics;
+                for(const auto& [parameter, value]:current_substitutions_){(void)value;active_generics.push_back(parameter);}
+                validate_type(explicit_types[i]->value,active_generics,*explicit_types[i]);
                 inferred.emplace(f->second.generic_parameters[i],explicit_types[i]->value);
             }
         }
@@ -136,7 +138,7 @@ void SemanticAnalyzer::statement(const Node& n){
     switch(n.kind){
     case NodeKind::Module:case NodeKind::Block:push_scope();for(const auto& c:n.children)statement(*c);pop_scope();break;
     case NodeKind::StructDecl:break;
-    case NodeKind::LetDecl:case NodeKind::VarDecl:{auto inferred=expression_type(*n.children[0]);auto declared=annotation(n.value);if(!declared.empty()){validate_type(declared,{},n);if(declared!=inferred&&inferred!="<error>")error(n,"initializer type mismatch: declared "+declared+", inferred "+inferred);}define(n.value.substr(0,n.value.find(':')),{declared.empty()?inferred:declared,n.kind==NodeKind::VarDecl},n);break;}
+    case NodeKind::LetDecl:case NodeKind::VarDecl:{auto inferred=expression_type(*n.children[0]);auto declared=annotation(n.value);if(!declared.empty()){std::vector<std::string> active_generics;for(const auto& [parameter, value]:current_substitutions_){(void)value;active_generics.push_back(parameter);}validate_type(declared,active_generics,n);if(declared!=inferred&&inferred!="<error>")error(n,"initializer type mismatch: declared "+declared+", inferred "+inferred);}define(n.value.substr(0,n.value.find(':')),{declared.empty()?inferred:declared,n.kind==NodeKind::VarDecl},n);break;}
     case NodeKind::AssignStmt:{const auto* symbol=lookup(n.value);const auto actual=expression_type(*n.children[0]);if(symbol==nullptr)error(n,"cannot assign to unknown name: "+n.value);else{if(!symbol->mutable_binding)error(n,"cannot assign to immutable binding: "+n.value);if(actual!="<error>"&&actual!=symbol->type)error(n,"assignment type mismatch: expected "+symbol->type+", got "+actual);}break;}
     case NodeKind::Function:{
         const auto old_return=current_return_;const auto old_substitutions=current_substitutions_;current_return_=function_result(n.value);current_substitutions_.clear();const bool was_inside=inside_function_;inside_function_=true;push_scope();
