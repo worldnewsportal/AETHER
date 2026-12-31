@@ -24,6 +24,9 @@ The project's independence boundaries and allowed external infrastructure are de
 - [x] Function signature predeclaration and call checks
 - [x] Condition and return-type checks
 - [x] Assignment statements with immutable/mutable binding enforcement and type checks
+- [x] Generic function declarations with inferred and explicit type arguments (front-end subset)
+- [x] Generic struct declarations, field type checks and type-constructor arity validation
+- [ ] Trait bounds, associated types, generic methods and complete type validation
 - [ ] Definite assignment and richer inference
 - [ ] Comprehensive semantic positive/negative tests
 
@@ -51,7 +54,8 @@ The project's independence boundaries and allowed external infrastructure are de
 - [ ] Standard library and package manager
 - [ ] Debugger integration, formatter and language server
 - [x] Browser terminal for existing compiler commands (not an OS shell)
-- [ ] Generics, user-defined types, ownership and concurrency
+- [x] Initial generic functions and generic struct type declarations (front-end subset only; no construction or monomorphization)
+- [ ] Struct construction/field access, enums, traits, ownership and concurrency
 
 ## M6 — Self-hosting and platforms
 - [ ] Complete and distribute a versioned SDK (compiler, stdlib, package manager and target toolchains)
