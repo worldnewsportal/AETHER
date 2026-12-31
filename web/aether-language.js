@@ -1,0 +1,6 @@
+import { StreamLanguage } from "https://esm.sh/@codemirror/language@6.10.8";
+const keywords=new Set(["fn","let","mut","const","if","else","while","for","in","return","break","continue","struct","enum","trait","impl","import","export","pub","match","as"]);
+const types=new Set(["i8","i16","i32","i64","u8","u16","u32","u64","f32","f64","bool","string","char","void"]);
+const builtins=new Set(["print","len","assert"]);
+const parser={name:"aether",startState:()=>({}),token(stream){if(stream.eatSpace())return null;if(stream.peek()==="#"){stream.skipToEnd();return "comment";}if(stream.match(/^"(?:\\.|[^"\\])*"|^\x27(?:\\.|[^\x27\\])*\x27/))return "string";if(stream.match(/^(?:\d+\.\d+(?:[eE][+-]?\d+)?|\d+(?:[eE][+-]?\d+)?)/))return "number";if(stream.match(/^(?:true|false|null)\b/))return "atom";if(stream.match(/^[A-Za-z_][A-Za-z0-9_]*/)){const word=stream.current();if(keywords.has(word))return ["if","else","while","for","match","return","break","continue"].includes(word)?"controlKeyword":"keyword";if(types.has(word))return "typeName";if(builtins.has(word))return "function";return "variableName";}if(stream.match(/^(?:==|!=|<=|>=|->|=>|[+*/%=<>!&|.-])/))return "operator";if(stream.match(/^[(){}\[\],:;]/))return "punctuation";stream.next();return null;}};
+export const aetherLanguage=StreamLanguage.define(parser);

@@ -36,7 +36,7 @@
           <div class="tool-actions"><button id="sampleBtn" class="tool-button">Load example</button><button id="downloadBtn" class="tool-button">↓ Export</button><button id="runBtn" class="compile-button" disabled><span>▶</span> Compile</button></div>
         </div>
         <div class="editor-layout">
-          <div class="editor-wrap"><div class="editor-gutter" id="gutter">1</div><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="AETHER source editor"></textarea></div>
+          <div class="editor-wrap"><div id="editor" class="cm-host" aria-label="AETHER source editor"></div></div>
           <aside class="side-panel"><div class="panel-title">COMPILER PIPELINE</div>
             <button class="stage active" data-command="check"><span class="stage-num">01</span><span><b>Semantic check</b><small>Types · names · functions</small></span><span class="stage-arrow">↗</span></button>
             <button class="stage" data-command="lex"><span class="stage-num">02</span><span><b>Lexical analysis</b><small>Tokens and locations</small></span><span class="stage-arrow">↗</span></button>

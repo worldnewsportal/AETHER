@@ -1,133 +1,21 @@
-const starter = `# Welcome to AETHER
-fn main():
-    let greeting = "Hello from AETHER"
-    let answer = 42
-    if answer >= 40:
-        print(greeting)
-`;
+import { basicSetup, EditorView } from "https://esm.sh/codemirror@6.0.1";
+import { syntaxHighlighting, defaultHighlightStyle } from "https://esm.sh/@codemirror/language@6.10.8";
+import { aetherLanguage } from "./aether-language.js";
 
-const source = document.querySelector("#source");
-const gutter = document.querySelector("#gutter");
-const output = document.querySelector("#output");
-const runButton = document.querySelector("#runBtn");
-const engineStatus = document.querySelector("#engineStatus");
-const pipelineStatus = document.querySelector("#pipelineStatus");
-const bottomStatus = document.querySelector("#bottomStatus");
-const resultLabel = document.querySelector("#resultLabel");
-const stageButtons = [...document.querySelectorAll(".stage")];
-let compiler = null;
-let selectedCommand = "check";
-let busy = false;
-
-source.value = starter;
-function updateGutter() {
-  const count = source.value.split("\n").length;
-  gutter.textContent = Array.from({length: count}, (_, i) => i + 1).join("\n");
-}
-source.addEventListener("input", updateGutter);
-source.addEventListener("scroll", () => { gutter.scrollTop = source.scrollTop; });
-source.addEventListener("keydown", event => {
-  if (event.key === "Tab") {
-    event.preventDefault();
-    const start = source.selectionStart, end = source.selectionEnd;
-    source.setRangeText("    ", start, end, "end");
-    updateGutter();
-  }
-  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-    event.preventDefault();
-    compile(selectedCommand);
-  }
-});
-updateGutter();
-
-function setStatus(text, ready = false) {
-  engineStatus.textContent = text;
-  pipelineStatus.textContent = text;
-  bottomStatus.textContent = text;
-  document.querySelector(".top-status i").style.background = ready ? "#80d5ad" : "#e3b86a";
-}
-function appendOutput(text) {
-  output.textContent = text || "(compiler produced no output)";
-  output.scrollTop = 0;
-}
-function selectStage(command) {
-  selectedCommand = command;
-  stageButtons.forEach(button => button.classList.toggle("active", button.dataset.command === command));
-  runButton.innerHTML = '<span>▶</span> ' + (command === "check" ? "Compile" : "Run " + command);
-}
-stageButtons.forEach(button => button.addEventListener("click", () => selectStage(button.dataset.command)));
-
-async function loadCompiler() {
-  try {
-    const { default: createAetherModule } = await import("./runtime/aether.js");
-    compiler = await createAetherModule({
-      print: line => { capturedOut.push(String(line)); },
-      printErr: line => { capturedErr.push(String(line)); },
-      locateFile: path => new URL("./runtime/" + path, import.meta.url).href
-    });
-    setStatus("WebAssembly compiler ready", true);
-    runButton.disabled = false;
-    appendOutput("AETHER compiler loaded successfully.\nSelect a pipeline stage and compile your source.");
-    resultLabel.textContent = "READY";
-  } catch (error) {
-    setStatus("Compiler unavailable");
-    appendOutput("The WebAssembly compiler could not be loaded.\n\n" + (error?.stack || error) + "\n\nIf this is a fresh deployment, check the GitHub Actions Web build and Pages deployment logs.");
-    resultLabel.textContent = "LOAD ERROR";
-  }
-}
-
-let capturedOut = [];
-let capturedErr = [];
-async function compile(command) {
-  if (!compiler || busy) return;
-  busy = true;
-  runButton.disabled = true;
-  resultLabel.textContent = "COMPILING";
-  appendOutput("Running the AETHER " + command + " pipeline…");
-  try {
-    capturedOut = [];
-    capturedErr = [];
-    compiler.FS.writeFile("/main.ae", source.value);
-    let exitCode = 0;
-    try {
-      exitCode = compiler.callMain([command, "/main.ae"]);
-    } catch (error) {
-      if (typeof error?.status === "number") exitCode = error.status;
-      else throw error;
-    }
-    const stdout = capturedOut.join("\n");
-    const stderr = capturedErr.join("\n");
-    const combined = [stdout, stderr].filter(Boolean).join("\n");
-    appendOutput(combined || (exitCode === 0 ? "AETHER " + command + ": completed with no textual output." : "Compiler exited with code " + exitCode));
-    resultLabel.textContent = exitCode === 0 ? "SUCCESS" : "DIAGNOSTICS";
-    pipelineStatus.textContent = exitCode === 0 ? command + " completed" : "Compiler reported errors";
-    bottomStatus.textContent = exitCode === 0 ? "Compilation stage passed" : "Review compiler diagnostics";
-  } catch (error) {
-    appendOutput("Compiler invocation failed:\n" + (error?.stack || error));
-    resultLabel.textContent = "RUNTIME ERROR";
-  } finally {
-    busy = false;
-    runButton.disabled = false;
-  }
-}
-
-runButton.addEventListener("click", () => compile(selectedCommand));
-document.querySelector("#sampleBtn").addEventListener("click", () => {
-  source.value = starter;
-  updateGutter();
-  appendOutput("Example loaded. Select a pipeline stage and compile.");
-  resultLabel.textContent = "READY";
-});
-document.querySelector("#downloadBtn").addEventListener("click", () => {
-  const blob = new Blob([source.value], {type: "text/plain;charset=utf-8"});
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url; link.download = "main.ae"; link.click();
-  URL.revokeObjectURL(url);
-});
-document.querySelector("#clearBtn").addEventListener("click", () => {
-  appendOutput("Output cleared.");
-  resultLabel.textContent = "READY";
-});
-selectStage("check");
-loadCompiler();
+const starter = ["# Welcome to AETHER","fn main():","    let greeting = \"Hello from AETHER\"","    let answer = 42","    if answer >= 40:","        print(greeting)",""].join("\n");
+const output=document.querySelector("#output"), runButton=document.querySelector("#runBtn");
+const engineStatus=document.querySelector("#engineStatus"), pipelineStatus=document.querySelector("#pipelineStatus"), bottomStatus=document.querySelector("#bottomStatus"), resultLabel=document.querySelector("#resultLabel");
+const stageButtons=[...document.querySelectorAll(".stage")];
+let compiler=null, editor=null, selectedCommand="check", busy=false, capturedOut=[], capturedErr=[];
+function setStatus(message,ready=false){engineStatus.textContent=message;pipelineStatus.textContent=message;bottomStatus.textContent=message;document.querySelector(".top-status i").style.background=ready?"#80d5ad":"#e3b86a";}
+function showOutput(message){output.textContent=message||"(compiler produced no output)";output.scrollTop=0;}
+function selectStage(command){selectedCommand=command;stageButtons.forEach(b=>b.classList.toggle("active",b.dataset.command===command));runButton.innerHTML="<span>▶</span> "+(command==="check"?"Compile":"Run "+command);}
+stageButtons.forEach(b=>b.addEventListener("click",()=>selectStage(b.dataset.command)));
+editor=new EditorView({parent:document.querySelector("#editor"),doc:starter,extensions:[basicSetup,aetherLanguage,syntaxHighlighting(defaultHighlightStyle,{fallback:true}),EditorView.lineWrapping,EditorView.theme({"&":{height:"100%",minHeight:"355px",backgroundColor:"#090e16",color:"#d8e3f1"},".cm-content":{fontFamily:"DM Mono, monospace",fontSize:"12px",lineHeight:"1.8"},".cm-gutters":{fontFamily:"DM Mono, monospace",fontSize:"11px"},".cm-activeLine":{backgroundColor:"#172231"},".cm-activeLineGutter":{backgroundColor:"#172231"},"&.cm-focused .cm-cursor":{borderLeftColor:"#83e4df"}}),EditorView.updateListener.of(update=>{if(update.docChanged)resultLabel.textContent="MODIFIED";})]});
+async function loadCompiler(){try{const {default:createAetherModule}=await import("./runtime/aether.js");compiler=await createAetherModule({print:line=>capturedOut.push(String(line)),printErr:line=>capturedErr.push(String(line)),locateFile:path=>new URL("./runtime/"+path,import.meta.url).href});setStatus("WebAssembly compiler ready",true);runButton.disabled=false;showOutput("AETHER compiler loaded. Edit the source and choose a compiler stage.");resultLabel.textContent="READY";}catch(error){setStatus("Compiler unavailable");showOutput("The WebAssembly compiler could not be loaded.\n"+(error?.stack||error)+"\nCheck the GitHub Actions Web build and Pages deployment logs.");resultLabel.textContent="LOAD ERROR";}}
+async function compile(command){if(!compiler||busy)return;busy=true;runButton.disabled=true;resultLabel.textContent="COMPILING";showOutput("Running AETHER "+command+"…");try{capturedOut=[];capturedErr=[];compiler.FS.writeFile("/main.ae",editor.state.doc.toString());let exitCode=0;try{exitCode=compiler.callMain([command,"/main.ae"]);}catch(error){if(typeof error?.status==="number")exitCode=error.status;else throw error;}const text=[capturedOut.join("\n"),capturedErr.join("\n")].filter(Boolean).join("\n");showOutput(text||(exitCode===0?"AETHER "+command+" completed with no textual output.":"Compiler exited with code "+exitCode));resultLabel.textContent=exitCode===0?"SUCCESS":"DIAGNOSTICS";pipelineStatus.textContent=exitCode===0?command+" completed":"Compiler reported errors";bottomStatus.textContent=exitCode===0?"Compiler stage passed":"Review compiler diagnostics";}catch(error){showOutput("Compiler invocation failed:\n"+(error?.stack||error));resultLabel.textContent="RUNTIME ERROR";}finally{busy=false;runButton.disabled=false;}}
+runButton.addEventListener("click",()=>compile(selectedCommand));
+document.querySelector("#sampleBtn").addEventListener("click",()=>{editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:starter}});showOutput("Example loaded.");resultLabel.textContent="READY";});
+document.querySelector("#downloadBtn").addEventListener("click",()=>{const blob=new Blob([editor.state.doc.toString()],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="main.ae";link.click();URL.revokeObjectURL(url);});
+document.querySelector("#clearBtn").addEventListener("click",()=>{showOutput("Output cleared.");resultLabel.textContent="READY";});
+selectStage("check");loadCompiler();
