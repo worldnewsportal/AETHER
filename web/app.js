@@ -1,6 +1,8 @@
 import { basicSetup, EditorView } from "https://esm.sh/codemirror@6.0.1";
 import { syntaxHighlighting, defaultHighlightStyle } from "https://esm.sh/@codemirror/language@6.10.8";
-import { aetherLanguage } from "./aether-language.js";\nimport { Terminal } from "https://esm.sh/@xterm/xterm@5.5.0";\nimport { FitAddon } from "https://esm.sh/@xterm/addon-fit@0.10.0";
+import { aetherLanguage } from "./aether-language.js";
+import { Terminal } from "https://esm.sh/@xterm/xterm@5.5.0";
+import { FitAddon } from "https://esm.sh/@xterm/addon-fit@0.10.0";
 
 const starter = ["# Welcome to AETHER","fn main():","    let greeting = \"Hello from AETHER\"","    let answer = 42","    if answer >= 40:","        print(greeting)",""].join("\n");
 const output=document.querySelector("#output"), runButton=document.querySelector("#runBtn");
