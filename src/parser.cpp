@@ -12,7 +12,7 @@ const char* node_name(NodeKind k) {
     case NodeKind::WhileStmt:return "While"; case NodeKind::ExprStmt:return "ExpressionStatement";
     case NodeKind::Identifier:return "Identifier"; case NodeKind::Integer:return "Integer"; case NodeKind::Float:return "Float";
     case NodeKind::String:return "String"; case NodeKind::Boolean:return "Boolean"; case NodeKind::UnaryExpr:return "Unary";
-    case NodeKind::BinaryExpr:return "Binary"; case NodeKind::CallExpr:return "Call";
+    case NodeKind::BinaryExpr:return "Binary"; case NodeKind::CallExpr:return "Call"; case NodeKind::MemberExpr:return "Member";
     }
     return "Unknown";
 }
@@ -131,6 +131,13 @@ bool Parser::explicit_generic_call_ahead() const {
 std::unique_ptr<Node> Parser::parse_precedence(int min){
     auto left=unary();
     while(true){
+        if(match(TokenKind::Dot)){
+            const auto member=consume(TokenKind::Identifier,"expected member name after '.'");
+            auto access=std::make_unique<Node>(NodeKind::MemberExpr,member.lexeme,member.location);
+            access->children.push_back(std::move(left));
+            left=std::move(access);
+            continue;
+        }
         if(check(TokenKind::LeftParen)){
             advance();
             auto call=std::make_unique<Node>(NodeKind::CallExpr,"",left->location);
