@@ -46,6 +46,8 @@ int main() {
             "arithmetic instructions reject extra operands");
 
     auto extra_comparison_operand = valid;
+    extra_comparison_operand.function_type =
+        types.function_type({types.i64_type()}, types.bool_type());
     extra_comparison_operand.instructions[2] = {
         aether::HirOpcode::CompareEqual, {2}, types.bool_type(), {{0}, {1}, {0}}, {}
     };
