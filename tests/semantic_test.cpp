@@ -26,7 +26,7 @@ int main(){
  require(contains(unknown.errors,"unknown name: missing"),"unknown assignment target is rejected");
  auto mismatch=check("fn main():\n    var count: i64 = 1\n    count = 2.5\n");
  require(contains(mismatch.errors,"assignment type mismatch"),"assignment type mismatch is rejected");
- auto top_level_return=check("return\\n");
+ auto top_level_return=check("return\n");
  require(contains(top_level_return.errors,"return is only valid inside a function"),"return outside a function is rejected");
  std::cout<<"AETHER semantic tests: OK\n";return 0;
 }
