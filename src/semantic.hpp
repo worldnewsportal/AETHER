@@ -18,6 +18,7 @@ private:
     };
     std::vector<std::unordered_map<std::string, Symbol>> scopes_;
     std::unordered_map<std::string, FunctionInfo> functions_;
+    std::unordered_map<std::string, std::size_t> type_constructors_;
     std::vector<std::string> errors_;
     std::string current_return_{"void"};
     bool inside_function_{false};
@@ -29,6 +30,8 @@ private:
     const Symbol* lookup(const std::string& name) const;
     std::string expression_type(const Node& node);
     void statement(const Node& node);
+    void predeclare_types(const Node& module);
     void predeclare_functions(const Node& module);
+    void validate_type(const std::string& type, const std::vector<std::string>& generic_parameters, const Node& node);
 };
 }
