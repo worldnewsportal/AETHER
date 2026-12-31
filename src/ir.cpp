@@ -318,10 +318,7 @@ std::vector<std::string> verify_typed_ir(const std::vector<std::string>& instruc
             require_operands("i64", 1); result_type = "i64";
         } else if (opcode == "neg.f64") {
             require_operands("f64", 1); result_type = "f64";
-        } else if (opcode.rfind("add", 0) == 0 || opcode.rfind("sub", 0) == 0 ||
-                   opcode.rfind("mul", 0) == 0 || opcode.rfind("div", 0) == 0 ||
-                   opcode.rfind("cmp.", 0) == 0 || opcode == "and" || opcode == "or" ||
-                   opcode == "not" || opcode == "neg") {
+        } else {
             errors.push_back(where + "untyped or unsupported typed opcode '" + opcode + "'");
         }
         if (!result_type.empty()) {
