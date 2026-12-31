@@ -2,7 +2,7 @@
 
 Status: **Done** means implemented and covered by the current CI; **In progress** means implementation exists but coverage or hardening remains; **Planned** means not implemented.
 
-The project's independence boundaries and allowed external infrastructure are defined in [Toolchain Independence Policy](docs/architecture/toolchain-independence.md). Performance requirements are defined in [Performance Architecture](docs/architecture/performance.md). The online IDE feature plan is defined in [AETHER Studio Feature Parity](docs/web-studio/feature-parity.md).
+The project's independence boundaries and allowed external infrastructure are defined in [Toolchain Independence Policy](docs/architecture/toolchain-independence.md). Performance requirements are defined in [Performance Architecture](docs/architecture/performance.md). The online IDE feature plan is defined in [AETHER Studio Feature Parity](docs/web-studio/feature-parity.md). The complete feature catalog, including editor micro-features, runtime, debugger, packages, collaboration and classroom scope, is defined in [Complete Feature Catalog](docs/web-studio/complete-feature-catalog.md).
 
 ## M0 — Foundation
 - [x] Repository structure, initial specification and C++23 bootstrap build
@@ -84,6 +84,17 @@ The project's independence boundaries and allowed external infrastructure are de
 - [ ] Database examples/adapters with explicit security model
 - [ ] Live collaboration, presence and conflict handling
 - [ ] Public/unlisted/private access backed by real authorization
+
+## M9 — AETHER Learning and community
+- [ ] Teacher/student accounts and scoped classroom membership
+- [ ] Classroom lifecycle: create, invite, rename, clone, archive, restore, share and delete
+- [ ] AETHER assignments with drafts, preview, publish/unpublish and due dates
+- [ ] Starter projects, attachments, test cases and hidden tests
+- [ ] Submission workflow, status queues, resubmission and teacher feedback
+- [ ] Automated evaluation, grading and student reports
+- [ ] Assignment import/export (versioned JSON and PDF)
+- [ ] Public AETHER example gallery, search, filtering and sorting
+- [ ] Author/package profiles, moderation and reporting
 
 ## Performance track
 - [x] Establish performance architecture and benchmark acceptance policy
