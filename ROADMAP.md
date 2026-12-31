@@ -2,7 +2,7 @@
 
 Status: **Done** means implemented and covered by the current CI; **In progress** means implementation exists but coverage or hardening remains; **Planned** means not implemented.
 
-The project's independence boundaries and allowed external infrastructure are defined in [Toolchain Independence Policy](docs/architecture/toolchain-independence.md). Performance requirements are defined in [Performance Architecture](docs/architecture/performance.md).
+The project's independence boundaries and allowed external infrastructure are defined in [Toolchain Independence Policy](docs/architecture/toolchain-independence.md). Performance requirements are defined in [Performance Architecture](docs/architecture/performance.md). The online IDE feature plan is defined in [AETHER Studio Feature Parity](docs/web-studio/feature-parity.md).
 
 ## M0 — Foundation
 - [x] Repository structure, initial specification and C++23 bootstrap build
@@ -59,6 +59,31 @@ The project's independence boundaries and allowed external infrastructure are de
 - [ ] Self-hosted compiler rebuilds itself with reproducibility checks
 - [ ] WebAssembly and platform SDKs
 - [ ] Document platform-specific system and ABI dependencies
+
+## M7 — AETHER Studio project workspace
+- [ ] Multi-file project model and file explorer
+- [ ] IndexedDB persistence with versioned snapshots and recovery
+- [ ] Project templates (Console, Library; other types only when supported)
+- [ ] Project save, fork, import, export and full-project share links
+- [ ] Read-only and editable share modes
+- [ ] Parse-aware formatter with idempotence tests
+- [ ] AETHER IR / typed HIR / AIR inspection
+- [ ] Embed widget builder with sandboxed iframe permissions
+- [ ] Execution statistics with truthful availability labels
+- [ ] Example gallery and project search
+
+## M8 — AETHER Studio execution and collaboration
+- [ ] Specify execution contract and implement transitional interpreter/bytecode VM
+- [ ] Web Worker isolation, cancellation and resource quotas
+- [ ] stdin, stdout, stderr and exit-code integration
+- [ ] Auto Check and Auto Run with debounce and execution safeguards
+- [ ] VM debugger: breakpoints, stepping, call stack, locals and watches
+- [ ] Sandboxed project file API and virtual filesystem quotas
+- [ ] Package manager: registry, version resolution, lockfile and integrity verification
+- [ ] Project configuration and dependency metadata
+- [ ] Database examples/adapters with explicit security model
+- [ ] Live collaboration, presence and conflict handling
+- [ ] Public/unlisted/private access backed by real authorization
 
 ## Performance track
 - [x] Establish performance architecture and benchmark acceptance policy
