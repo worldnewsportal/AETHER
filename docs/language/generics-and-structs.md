@@ -56,6 +56,17 @@ fn accept(box: Box<i64>):
     return
 ```
 
+Struct values can currently be constructed positionally in declaration field order. Type arguments can be inferred from the supplied values or written explicitly:
+
+```ae
+fn main():
+    let inferred: Box<i64> = Box(42)
+    let explicit: Box<i64> = Box<i64>(42)
+    let stored: i64 = inferred.value
+```
+
+The checker verifies constructor argument count and field types. Member access resolves a field's type after substituting the concrete struct type arguments. The initial AIR lowerer emits a `getfield` operation for member access; this is an intermediate representation operation, not executable native code.
+
 ## Currently supported primitive types
 
 The semantic checker currently recognizes `i64`, `f64`, `bool`, `string`, and `void`. Other primitive families are design targets, not part of this implemented subset.
@@ -64,7 +75,7 @@ The semantic checker currently recognizes `i64`, `f64`, `bool`, `string`, and `v
 
 The following are **not implemented** yet:
 
-- Struct construction, field access, methods, enums, and generic methods.
+- Methods, enums, named/default field initializers, and generic methods.
 - Trait declarations, trait bounds, associated types, and coherence/orphan rules.
 - Type aliases, higher-kinded types, const generics, variance, and lifetime parameters.
 - Full type checking for every AST context and all conversion/coercion rules.
