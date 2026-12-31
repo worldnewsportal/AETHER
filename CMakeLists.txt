@@ -4,10 +4,9 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_executable(aether
-  src/main.cpp src/lexer.cpp src/parser.cpp src/semantic.cpp src/ir.cpp
-  src/types.cpp src/hir.cpp
-)
+include(cmake/AetherCompilerSources.cmake)
+
+add_executable(aether src/main.cpp ${AETHER_COMPILER_SOURCES})
 target_include_directories(aether PRIVATE src)
 if(MSVC)
   target_compile_options(aether PRIVATE /W4 /permissive-)
