@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="https://esm.sh/@xterm/xterm@5.5.0/css/xterm.css">\n  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
@@ -51,9 +51,9 @@
         </div>
         <div class="ide-foot"><span><i class="tiny-green"></i><span id="bottomStatus">Initialising</span></span><span>UTF-8 <b>·</b> AETHER <b>·</b> Browser compiler</span></div>
         <section class="terminal" aria-label="AETHER integrated terminal">
-          <div class="terminal-head"><div><span class="terminal-indicator"></span> AETHER TERMINAL <span class="terminal-subtitle">LANGUAGE WORKSPACE</span></div><div class="terminal-actions"><button id="terminalClear" type="button">Clear</button><button id="terminalHelp" type="button">Help</button></div></div>
-          <div id="terminalOutput" class="terminal-output" role="log" aria-live="polite"><div class="terminal-line terminal-muted">AETHER Studio terminal · browser workspace</div><div class="terminal-line">Type <b>help</b> to list supported commands.</div></div>
-          <form id="terminalForm" class="terminal-input-row" autocomplete="off"><label for="terminalInput">aether<span>›</span></label><input id="terminalInput" name="command" type="text" spellcheck="false" autocapitalize="off" placeholder="help" aria-label="Terminal command"><button type="submit">RUN ↵</button></form>
+          <div class="terminal-head"><div><span class="terminal-indicator"></span> AETHER TERMINAL <span class="terminal-subtitle">XTERM.JS · BROWSER RUNTIME</span></div><div class="terminal-actions"><span id="terminalState">LOCAL WORKSPACE</span><button id="terminalClear" type="button">Clear</button><button id="terminalHelp" type="button">Help</button></div></div>
+          <div id="terminal" class="terminal-emulator" aria-label="Interactive AETHER terminal"></div>
+          <div class="terminal-disclaimer">Browser terminal emulator · no host shell, Linux kernel, or unrestricted device access</div>
         </section>
       </div>
       <p class="capability-note"><strong>Honest capability note.</strong> This workspace runs the repository's actual C++23 bootstrap compiler compiled to WebAssembly. It currently supports lexing, parsing, semantic checking and AIR output. It does not execute AETHER programs or generate native machine code yet.</p>

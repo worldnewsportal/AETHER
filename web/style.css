@@ -25,3 +25,11 @@
 .terminal-input-row input{min-width:0;flex:1;border:0;outline:0;background:transparent;color:#e4edf7;font:11px 'DM Mono',monospace}
 .terminal-input-row button{border:1px solid #344456;border-radius:3px;background:#14202d;color:#aebdce;padding:6px 10px;font:9px 'DM Mono',monospace;cursor:pointer}
 @media(max-width:600px){.terminal-output{height:170px}.terminal-subtitle{display:none}}
+
+/* xterm.js terminal emulator */
+.terminal-emulator{height:245px;min-height:190px;padding:10px 12px;background:#070b11;overflow:hidden}
+.terminal-emulator .xterm{height:100%;padding:0}
+.terminal-emulator .xterm-viewport{overflow-y:auto!important}
+.terminal-disclaimer{border-top:1px solid #182330;padding:7px 13px;color:#62758b;font:9px 'DM Mono',monospace}
+.terminal-actions #terminalState{color:#6f879b;font:9px 'DM Mono',monospace;letter-spacing:.05em}
+@media(max-width:600px){.terminal-emulator{height:220px;padding:8px}.terminal-disclaimer{font-size:8px}}
