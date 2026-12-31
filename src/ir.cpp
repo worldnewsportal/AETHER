@@ -80,6 +80,12 @@ std::string IRLowerer::expression(const Node& n) {
         emit(out + " = " + op + " " + left + ", " + right);
         break;
     }
+    case NodeKind::MemberExpr: {
+        if (n.children.empty()) { errors_.push_back("IR: member access has no base expression"); return out; }
+        const auto base = expression(*n.children[0]);
+        emit(out + " = getfield " + base + ", " + n.value);
+        break;
+    }
     case NodeKind::CallExpr: {
         if (n.children.empty()) { errors_.push_back("IR: call node has no callee"); return out; }
         const auto& callee = *n.children[0];
