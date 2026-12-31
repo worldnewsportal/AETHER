@@ -13,7 +13,7 @@ struct SourceLocation {
 enum class TokenKind {
     End, Newline, Indent, Dedent,
     Identifier, Integer, Float, String,
-    Let, Var, Fn, Return, If, Else, While, For, In,
+    Let, Var, Fn, Trait, Impl, Return, If, Else, While, For, In,
     True, False, And, Or, Not, Class, Struct, Enum, Import, As, Pass,
     Colon, Comma, Dot, LeftParen, RightParen, LeftBracket, RightBracket,
     Plus, Minus, Star, Slash, Percent,
