@@ -25,6 +25,10 @@ Struct declarations register user-defined type constructors and typed fields. Th
 
 Struct construction currently uses positional arguments in declaration order. Type arguments may be inferred from constructor arguments or supplied explicitly. Member access resolves the field type by substituting the concrete generic arguments.
 
+## Marker traits and generic bounds
+
+The front end parses marker trait declarations, exact `impl Trait for Type` registrations, and generic function bounds such as `T: Numeric + Copy`. Generic calls are checked against the inferred or explicit type argument. Bounds can be forwarded through a generic function when its type parameter carries the required bound. Trait declarations currently have no method signatures, and impl blocks do not provide method dispatch.
+
 The AIR prototype emits a `getfield` instruction for member access and a named call for a struct constructor. These are intermediate instructions only; they do not imply executable runtime support.
 
 ## Assignment and control-flow checks
@@ -37,7 +41,7 @@ The AIR prototype emits a `getfield` instruction for member access and a named c
 
 ## Deliberate limitations
 
-This is still an early, string-backed semantic checker, not a mature type system. It does not yet implement traits or trait bounds, associated types, generic methods, enums, methods, named/default field initialization, type aliases, const generics, lifetimes, ownership/borrowing, definite assignment, flow-sensitive inference, implicit numeric promotion, a complete conversion model, or monomorphization.
+This is still an early, string-backed semantic checker, not a mature type system. It does not yet implement trait methods, associated types, blanket implementations/coherence, generic methods, enums, methods, named/default field initialization, type aliases, const generics, lifetimes, ownership/borrowing, definite assignment, flow-sensitive inference, implicit numeric promotion, a complete conversion model, or monomorphization.
 
 The current AIR lowerer does not specialize generic functions. No native backend or executable generic runtime exists. Performance cannot be inferred from successful semantic checking.
 
