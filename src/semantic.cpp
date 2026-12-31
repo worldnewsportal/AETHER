@@ -55,9 +55,28 @@ std::string SemanticAnalyzer::expression_type(const Node& n){
         if(n.children.empty())return "<error>";const auto& callee=*n.children[0];if(callee.kind!=NodeKind::Identifier){error(n,"only named functions can be called in this language version");return "<error>";}
         const std::string name=callee.value;if(name=="print"){for(std::size_t i=1;i<n.children.size();++i)(void)expression_type(*n.children[i]);return "void";}
         auto f=functions_.find(name);if(f==functions_.end()){error(n,"unknown function '"+name+"'");return "<error>";}
-        const auto count=n.children.size()-1;if(count!=f->second.parameters.size())error(n,"function '"+name+"' expects "+std::to_string(f->second.parameters.size())+" arguments, got "+std::to_string(count));
+        std::vector<const Node*> explicit_types;
+        std::vector<const Node*> arguments;
+        for(std::size_t i=1;i<n.children.size();++i){
+            if(n.children[i]->kind==NodeKind::TypeArgument)explicit_types.push_back(n.children[i].get());
+            else arguments.push_back(n.children[i].get());
+        }
+        if(name=="print"&&!explicit_types.empty())error(n,"builtin 'print' does not accept explicit generic type arguments");
+        const auto count=arguments.size();
+        if(count!=f->second.parameters.size())error(n,"function '"+name+"' expects "+std::to_string(f->second.parameters.size())+" arguments, got "+std::to_string(count));
         std::unordered_map<std::string,std::string> inferred;
-        for(std::size_t i=0;i<count;++i){const auto actual=expression_type(*n.children[i+1]);if(i<f->second.parameters.size()&&actual!="<error>"&&!unify(f->second.parameters[i],actual,f->second.generic_parameters,inferred))error(*n.children[i+1],"argument type mismatch: expected "+f->second.parameters[i]+", got "+actual);}
+        if(!explicit_types.empty()){
+            if(f->second.generic_parameters.empty())error(n,"function '"+name+"' is not generic and does not accept explicit type arguments");
+            else if(explicit_types.size()!=f->second.generic_parameters.size())
+                error(n,"function '"+name+"' expects "+std::to_string(f->second.generic_parameters.size())+" explicit type arguments, got "+std::to_string(explicit_types.size()));
+            else for(std::size_t i=0;i<explicit_types.size();++i)
+                inferred.emplace(f->second.generic_parameters[i],explicit_types[i]->value);
+        }
+        for(std::size_t i=0;i<count;++i){
+            const auto actual=expression_type(*arguments[i]);
+            if(i<f->second.parameters.size()&&actual!="<error>"&&!unify(f->second.parameters[i],actual,f->second.generic_parameters,inferred))
+                error(*arguments[i],"argument type mismatch: expected "+substitute(f->second.parameters[i],inferred)+", got "+actual);
+        }
         for(const auto& parameter:f->second.generic_parameters)if(!inferred.contains(parameter))error(n,"cannot infer generic type parameter '"+parameter+"' for function '"+name+"'");
         return substitute(f->second.result,inferred);
     }
