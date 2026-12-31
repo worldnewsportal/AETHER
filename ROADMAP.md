@@ -54,8 +54,8 @@ The project's independence boundaries and allowed external infrastructure are de
 - [ ] Standard library and package manager
 - [ ] Debugger integration, formatter and language server
 - [x] Browser terminal for existing compiler commands (not an OS shell)
-- [x] Initial generic functions and generic struct type declarations (front-end subset only; no construction or monomorphization)
-- [ ] Struct construction/field access, enums, traits, ownership and concurrency
+- [x] Generic functions, explicit/inferred type arguments, generic struct declarations, positional construction and field access (front-end/AIR subset; no native execution or monomorphization)
+- [ ] Enums, traits, ownership and concurrency
 
 ## M6 — Self-hosting and platforms
 - [ ] Complete and distribute a versioned SDK (compiler, stdlib, package manager and target toolchains)
