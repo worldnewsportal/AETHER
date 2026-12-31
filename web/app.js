@@ -3,6 +3,7 @@ import { syntaxHighlighting, defaultHighlightStyle } from "https://esm.sh/@codem
 import { aetherLanguage } from "./aether-language.js";
 import { Terminal } from "https://esm.sh/@xterm/xterm@5.5.0";
 import { FitAddon } from "https://esm.sh/@xterm/addon-fit@0.10.0";
+import { AetherBrowserRuntime } from "./terminal-runtime.js";
 
 const starter = ["# Welcome to AETHER","fn main():","    let greeting = \"Hello from AETHER\"","    let answer = 42","    if answer >= 40:","        print(greeting)",""].join("\n");
 const output=document.querySelector("#output"), runButton=document.querySelector("#runBtn");
@@ -18,13 +19,38 @@ async function loadCompiler(){try{const {default:createAetherModule}=await impor
 async function compile(command){if(!compiler||busy)return;busy=true;runButton.disabled=true;resultLabel.textContent="COMPILING";showOutput("Running AETHER "+command+"…");try{capturedOut=[];capturedErr=[];compiler.FS.writeFile("/main.ae",editor.state.doc.toString());let exitCode=0;try{exitCode=compiler.callMain([command,"/main.ae"]);}catch(error){if(typeof error?.status==="number")exitCode=error.status;else throw error;}const text=[capturedOut.join("\n"),capturedErr.join("\n")].filter(Boolean).join("\n");showOutput(text||(exitCode===0?"AETHER "+command+" completed with no textual output.":"Compiler exited with code "+exitCode));resultLabel.textContent=exitCode===0?"SUCCESS":"DIAGNOSTICS";pipelineStatus.textContent=exitCode===0?command+" completed":"Compiler reported errors";bottomStatus.textContent=exitCode===0?"Compiler stage passed":"Review compiler diagnostics";}catch(error){showOutput("Compiler invocation failed:\n"+(error?.stack||error));resultLabel.textContent="RUNTIME ERROR";}finally{busy=false;runButton.disabled=false;}}
 runButton.addEventListener("click",()=>compile(selectedCommand));
 const terminalHost=document.querySelector("#terminal");
+const terminalRuntime=new AetherBrowserRuntime();
 const terminal=new Terminal({cursorBlink:true,convertEol:true,scrollback:3000,fontFamily:"DM Mono, monospace",fontSize:12,lineHeight:1.45,theme:{background:"#070b11",foreground:"#c7d4e4",cursor:"#83e4df",selectionBackground:"#294657",black:"#101722",red:"#f09b91",green:"#83d6ad",yellow:"#e3c27a",blue:"#8baaff",magenta:"#c6a0e8",cyan:"#83e4df",white:"#dce6f2",brightBlack:"#65758a",brightRed:"#ffaaa0",brightGreen:"#9ae8bd",brightYellow:"#f0d28e",brightBlue:"#a4bbff",brightMagenta:"#d8b2f7",brightCyan:"#9af2ec",brightWhite:"#ffffff"}});
 const fitAddon=new FitAddon();terminal.loadAddon(fitAddon);terminal.open(terminalHost);
 function terminalPrompt(){terminal.write("\r\n\x1b[38;2;131;228;223maether\x1b[0m › ");}
 function terminalPrint(value,color=""){for(const line of String(value??"").replace(/\r/g,"").split("\n")){const prefix=color==="error"?"\x1b[38;2;240;155;145m":color==="accent"?"\x1b[38;2;131;228;223m":color==="muted"?"\x1b[38;2;104;123;145m":"";terminal.writeln(prefix+line+(prefix?"\x1b[0m":""));}}
 const terminalHistory=[];let terminalHistoryIndex=0,terminalBuffer="",terminalBusy=false;
-function terminalHelp(){terminalPrint("AETHER Studio command reference","accent");terminalPrint("  help                 Show this help");terminalPrint("  clear                Clear terminal output");terminalPrint("  pwd                  Show virtual workspace path");terminalPrint("  ls                   List workspace files");terminalPrint("  cat main.ae          Print the current editor buffer");terminalPrint("  edit main.ae         Focus the source editor");terminalPrint("  aether lex|parse|check|ir   Run compiler stage");terminalPrint("  sdk / sdk tree       SDK foundation status / layout");terminalPrint("  export               Download main.ae");terminalPrint("");terminalPrint("xterm.js provides the terminal interface. Commands are handled by a browser-local adapter, not Bash or Linux.","muted");}
-async function runTerminalCommand(raw){const command=raw.trim();if(!command)return;terminalPrint("› "+command,"muted");const parts=command.split(/\s+/),head=parts[0];if(head==="help"){terminalHelp();return;}if(head==="clear"){terminal.clear();return;}if(head==="pwd"){terminalPrint("/workspace");return;}if(head==="ls"){terminalPrint("main.ae\nsdk/  (SDK documentation and starter layout)");return;}if(head==="cat"&&parts[1]==="main.ae"){terminalPrint(editor.state.doc.toString());return;}if(head==="edit"&&parts[1]==="main.ae"){editor.focus();terminalPrint("Focused main.ae editor.","accent");return;}if(head==="sdk"){if(parts[1]==="tree")terminalPrint("sdk/\n  README.md\n  manifest-spec.md\n  templates/console/aether.toml\n  templates/console/src/main.ae\n  stdlib/README.md");else{terminalPrint("SDK foundation: manifest contract and starter template are documented.");terminalPrint("Package resolution, implemented standard library and native linking remain pending.","muted");}return;}if(head==="export"){document.querySelector("#downloadBtn").click();terminalPrint("Exported main.ae.","accent");return;}if(head==="aether"){const stage=parts[1];if(!["lex","parse","check","ir"].includes(stage)){terminalPrint("Usage: aether <lex|parse|check|ir>","error");return;}if(!compiler){terminalPrint("Compiler is not ready.","error");return;}selectStage(stage);await compile(stage);terminalPrint(output.textContent);terminalPrint("Finished: aether "+stage,"accent");return;}terminalPrint("command not found: "+head+" (type help)","error");}
+function terminalHelp(){terminalPrint(terminalRuntime.execute("help"),"accent");terminalPrint("");terminalPrint("This is an isolated in-browser workspace, not a host shell or Linux environment.","muted");}
+async function runTerminalCommand(raw){
+  const command=raw.trim();if(!command)return;
+  terminalPrint("› "+command,"muted");
+  const parts=command.split(/\s+/),head=parts[0];
+  try{
+    terminalRuntime.writeFile("/workspace/main.ae",editor.state.doc.toString());
+    if(head==="help"){terminalHelp();return;}
+    if(head==="clear"){terminal.clear();return;}
+    if(head==="edit"&&parts[1]==="main.ae"){editor.focus();terminalPrint("Focused main.ae editor.","accent");return;}
+    if(head==="aether"){
+      const stage=parts[1];
+      if(!["lex","parse","check","ir"].includes(stage)){terminalPrint("Usage: aether <lex|parse|check|ir>","error");return;}
+      if(!compiler){terminalPrint("Compiler is not ready.","error");return;}
+      selectStage(stage);await compile(stage);terminalPrint(output.textContent);terminalPrint("Finished: aether "+stage,"accent");return;
+    }
+    if(head==="sdk"){
+      if(parts[1]==="tree"){terminalPrint("sdk/\n  README.md\n  manifest-spec.md\n  templates/console/aether.toml\n  templates/console/src/main.ae\n  stdlib/README.md");return;}
+      terminalPrint("SDK foundation: manifest contract and starter template are documented.");terminalPrint("Package resolution, implemented standard library and native linking remain pending.","muted");return;
+    }
+    if(head==="export"){document.querySelector("#downloadBtn").click();terminalPrint("Exported main.ae.","accent");return;}
+    const result=terminalRuntime.execute(command);
+    if(result?.clear){terminal.clear();return;}
+    if(result)terminalPrint(result);
+  }catch(error){terminalPrint(error?.message||String(error),"error");}
+}
 function submitTerminalLine(){const command=terminalBuffer;terminalBuffer="";terminal.write("\r\n");if(command.trim()){terminalHistory.push(command);terminalHistoryIndex=terminalHistory.length;}terminalBusy=true;Promise.resolve(runTerminalCommand(command)).catch(e=>terminalPrint(e?.stack||String(e),"error")).finally(()=>{terminalBusy=false;terminalPrompt();});}
 terminal.onData(data=>{if(data==="\r"){submitTerminalLine();return;}if(data==="\u0003"){terminalBuffer="";terminal.write("^C");terminalPrompt();return;}if(data==="\u000c"){terminal.clear();terminalPrompt();return;}if(data==="\u007f"){if(terminalBuffer.length){terminalBuffer=terminalBuffer.slice(0,-1);terminal.write("\b \b");}return;}if(data==="\u001b[A"||data==="\u001b[B"){const up=data==="\u001b[A";terminalHistoryIndex=up?Math.max(0,terminalHistoryIndex-1):Math.min(terminalHistory.length,terminalHistoryIndex+1);terminalBuffer=terminalHistory[terminalHistoryIndex]||"";terminal.write("\r\x1b[2K");terminalPrompt();terminal.write(terminalBuffer);return;}if(data>=" "&&!data.startsWith("\u001b")&&!terminalBusy){terminalBuffer+=data;terminal.write(data);}});
 document.querySelector("#terminalClear").addEventListener("click",()=>{terminal.clear();terminal.focus();terminalPrompt();});
