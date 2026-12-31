@@ -23,7 +23,7 @@ int main(){
     require(nested.module->children[0]->children[1]->value=="items:Array<T>","nested generic type retained");
     auto explicit_call=parse_source("fn identity<T>(value: T) -> T:\n    return value\nfn main():\n    identity<Array<i64>>(1)\n");
     require(explicit_call.errors.empty(),"explicit nested generic call parses");
-    const auto& call=*explicit_call.module->children[1]->children[0]->children[0];
+    const auto& call=*explicit_call.module->children[1]->children[0]->children[0]->children[0];
     require(call.kind==aether::NodeKind::CallExpr,"explicit generic invocation is a call expression");
     require(call.children.size()==3&&call.children[1]->kind==aether::NodeKind::TypeArgument,"explicit type argument is represented in the AST");
     require(call.children[1]->value=="Array<i64>","nested explicit type argument is retained");
