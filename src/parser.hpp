@@ -36,6 +36,7 @@ private:
     std::string type_name();
     std::unique_ptr<Node> expression();
     std::unique_ptr<Node> parse_precedence(int minimum);
+    bool explicit_generic_call_ahead() const;
     std::unique_ptr<Node> unary();
     std::unique_ptr<Node> primary();
     int precedence(TokenKind kind) const;
