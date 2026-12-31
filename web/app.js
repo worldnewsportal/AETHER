@@ -18,7 +18,7 @@ function setDirty(value){const mark=document.querySelector("#dirtyMark");if(mark
 function activatePanel(id){document.querySelectorAll(".bottom-tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===id));document.querySelectorAll(".bottom-content").forEach(p=>p.classList.toggle("active",p.id===id));}
 document.querySelectorAll(".bottom-tab").forEach(b=>b.addEventListener("click",()=>activatePanel(b.dataset.panel)));
 async function saveProject(){
-  try{if(!editor)return;if(activeFilePath&&Object.hasOwn(project.files,activeFilePath))updateProjectFile(project,activeFilePath,editor.state.doc.toString());project.activeFile=activeFilePath||null;await projectDatabase.put(project);projectLoaded=true;setDirty(false);resultLabel.textContent="SAVED";footerStatus.textContent="Project saved locally (IndexedDB)";}
+  try{if(!editor)return;if(activeFilePath&&Object.hasOwn(project.files,activeFilePath))updateProjectFile(project,activeFilePath,editor.state.doc.toString());if(terminalRuntime)terminalRuntime.replaceProject(project.files);project.activeFile=activeFilePath||null;await projectDatabase.put(project);projectLoaded=true;setDirty(false);resultLabel.textContent="SAVED";footerStatus.textContent="Project saved locally (IndexedDB)";}
   catch(error){showOutput("Project save failed: "+error.message);activatePanel("compilerPanel");resultLabel.textContent="SAVE ERROR";}
 }
 function renderOpenTabs(){
@@ -107,7 +107,7 @@ async function runTerminalCommand(raw){
   terminalPrint("› "+command,"muted");
   const parts=command.split(/\s+/),head=parts[0];
   try{
-    terminalRuntime.writeFile("/workspace/main.ae",editor.state.doc.toString());
+    terminalRuntime.writeFile("/workspace/"+activeFilePath,editor.state.doc.toString());
     if(head==="help"){terminalHelp();return;}
     if(head==="clear"){terminal.clear();return;}
     if(head==="edit"&&parts[1]==="main.ae"){editor.focus();terminalPrint("Focused main.ae editor.","accent");return;}
