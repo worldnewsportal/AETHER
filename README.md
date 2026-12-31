@@ -35,7 +35,7 @@ ctest --test-dir build --output-on-failure
 
 - Lexer: identifiers, literals, keywords, punctuation, operators, newlines, indentation and dedentation.
 - Parser: initial declarations, functions, conditionals, while loops, returns and expressions.
-- Semantic analysis: lexical scopes, primitive expression types, function signatures, inferred/explicit generic function arguments, generic struct type validation, positional struct construction and generic-aware field access. Traits, monomorphization, native execution and complete type checking are not implemented.
+- Semantic analysis: lexical scopes, primitive expression types, function signatures, inferred/explicit generic arguments, generic struct validation/construction/field access, and marker-trait bounds with exact impl registration. Trait methods, monomorphization, native execution and complete type checking are not implemented.
 - AIR: first textual lowering of constants, loads/stores, arithmetic, comparisons, calls, returns, if/else and while control flow.
 - AIR verifier: checks module structure, temporary register definitions/uses, branch labels and function boundaries. Typed-instruction verification is a foundation, not end-to-end typed SSA.
 
