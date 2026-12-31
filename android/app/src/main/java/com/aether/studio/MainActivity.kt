@@ -21,14 +21,30 @@ class MainActivity : Activity() {
  private lateinit var status: TextView
  private val projectDirectory by lazy { File(filesDir,"AETHER/projects/default").apply { mkdirs() } }
  private lateinit var activeSourceFile: File
+ private var nativeAvailable=false
  external fun nativeProcess(source:String,command:String):String
  override fun onCreate(savedInstanceState:Bundle?) {
-  super.onCreate(savedInstanceState);System.loadLibrary("aether_android");buildNativeStudio()
-  activeSourceFile=File(projectDirectory,"main.ae")
-  if(!activeSourceFile.exists()) activeSourceFile.writeText(STARTER)
-  editor.setText(activeSourceFile.readText())
-  status.text="NATIVE COMPILER READY · ANDROID"
-  output.text="AETHER native compiler loaded. Choose Check, Lexer, AST or AIR."
+  super.onCreate(savedInstanceState)
+  buildNativeStudio()
+  try {
+   System.loadLibrary("aether_android")
+   nativeAvailable=true
+   status.text="NATIVE COMPILER LOADED · ANDROID"
+   output.text="Compiler library loaded. Choose Check, Lexer, AST or AIR."
+  } catch(error:LinkageError) {
+   nativeAvailable=false
+   status.text="COMPILER LIBRARY UNAVAILABLE"
+   output.text="AETHER could not load its native compiler library.\\n\\n"+error.javaClass.simpleName+": "+(error.message ?: "No details")+
+    "\\n\\nThis diagnostic is saved in the app screen so the application can still open."
+  }
+  try {
+   activeSourceFile=File(projectDirectory,"main.ae")
+   if(!activeSourceFile.exists()) activeSourceFile.writeText(STARTER)
+   editor.setText(activeSourceFile.readText())
+  } catch(error:Exception) {
+   status.text="PROJECT INITIALIZATION FAILED"
+   output.text="Could not create or read the default project.\\n"+error.javaClass.simpleName+": "+(error.message ?: "No details")
+  }
  }
  private fun buildNativeStudio() {
   val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setBackgroundColor(Color.rgb(8,13,22));setPadding(12,10,12,10) }
@@ -51,8 +67,21 @@ class MainActivity : Activity() {
   parent.addView(b,LinearLayout.LayoutParams(-2,-2))
  }
  private fun compile(command:String) {
-  try { output.text=nativeProcess(editor.text.toString(),command);status.text="NATIVE AETHER · "+command.uppercase()+" COMPLETE" }
-  catch(error:Exception) { output.text="Compiler error: "+error.message;status.text="COMPILER ERROR" }
+  if(!nativeAvailable) {
+   output.text="Compilation is unavailable because libaether_android could not be loaded.\\nRebuild and install the latest APK, then share this diagnostic with the developer."
+   status.text="NATIVE COMPILER NOT LOADED"
+   return
+  }
+  try {
+   output.text=nativeProcess(editor.text.toString(),command)
+   status.text="AETHER · "+command.uppercase()+" FINISHED"
+  } catch(error:LinkageError) {
+   output.text="Native compiler link error: "+(error.message ?: error.javaClass.simpleName)
+   status.text="NATIVE LINK ERROR"
+  } catch(error:Exception) {
+   output.text="Compiler error: "+(error.message ?: error.javaClass.simpleName)
+   status.text="COMPILER ERROR"
+  }
  }
  private fun saveSource() {
   try { activeSourceFile.writeText(editor.text.toString());status.text="SAVED · "+activeSourceFile.name;Toast.makeText(this,"Saved "+activeSourceFile.name,Toast.LENGTH_SHORT).show() }
