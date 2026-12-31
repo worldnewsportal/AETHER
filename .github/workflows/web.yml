@@ -21,13 +21,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Create/enable the Pages site when the repository has not exposed
+      # a Pages site to the API yet. This requires repository admin access.
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: Install Emscripten
         uses: mymindstorm/setup-emsdk@v14
         with:
-          version:  latest
+          version: latest
           actions-cache-folder: emsdk-cache
 
       - name: Configure WebAssembly compiler
