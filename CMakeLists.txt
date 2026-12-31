@@ -19,8 +19,6 @@ else()
 endif()
 
 if(EMSCRIPTEN)
-  # The same AETHER compiler sources are compiled to WebAssembly. The browser
-  # calls the real CLI entry point through Emscripten's virtual filesystem.
   target_link_options(aether PRIVATE
     "-sFORCE_FILESYSTEM=1"
     "-sEXPORTED_RUNTIME_METHODS=['callMain','FS']"
@@ -41,28 +39,23 @@ set_tests_properties(semantic_rejects_unknown_name PROPERTIES WILL_FAIL TRUE)
 add_test(NAME ir_smoke COMMAND aether ir ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.ae)
 
 if(NOT EMSCRIPTEN)
-  add_executable(aether_lexer_tests
-    tests/lexer_test.cpp
-    src/lexer.cpp
-  )
+  add_executable(aether_lexer_tests tests/lexer_test.cpp src/lexer.cpp)
   target_include_directories(aether_lexer_tests PRIVATE src)
-  if(MSVC)
-    target_compile_options(aether_lexer_tests PRIVATE /W4 /permissive-)
-  else()
-    target_compile_options(aether_lexer_tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
-  endif()
   add_test(NAME lexer_unit COMMAND aether_lexer_tests)
 
-  add_executable(aether_ir_verifier_tests
-    tests/ir_verifier_test.cpp
-    src/ir.cpp
-    src/parser.cpp
-  )
+  add_executable(aether_parser_tests tests/parser_test.cpp src/lexer.cpp src/parser.cpp)
+  target_include_directories(aether_parser_tests PRIVATE src)
+  add_test(NAME parser_unit COMMAND aether_parser_tests)
+
+  add_executable(aether_ir_verifier_tests tests/ir_verifier_test.cpp src/ir.cpp src/parser.cpp)
   target_include_directories(aether_ir_verifier_tests PRIVATE src)
-  if(MSVC)
-    target_compile_options(aether_ir_verifier_tests PRIVATE /W4 /permissive-)
-  else()
-    target_compile_options(aether_ir_verifier_tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
-  endif()
   add_test(NAME ir_verifier_unit COMMAND aether_ir_verifier_tests)
+
+  foreach(test_target aether_lexer_tests aether_parser_tests aether_ir_verifier_tests)
+    if(MSVC)
+      target_compile_options(${test_target} PRIVATE /W4 /permissive-)
+    else()
+      target_compile_options(${test_target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+    endif()
+  endforeach()
 endif()
