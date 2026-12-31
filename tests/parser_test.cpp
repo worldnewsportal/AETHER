@@ -34,6 +34,7 @@ int main(){
     require(structure.module->children[0]->children[1]->kind==aether::NodeKind::FieldDecl,"struct field has a dedicated AST node");
     auto member_access=parse_source("fn main():\n    let value: i64 = box.value\n");
     require(member_access.errors.empty(),"member access parses");
+    std::cerr << aether::dump_ast(*member_access.module);
     const auto& member=*member_access.module->children[0]->children[0]->children[0]->children[0];
     require(member.kind==aether::NodeKind::MemberExpr&&member.value=="value","member access is represented in AST");
     auto malformed=parse_source("fn broken<T(value: T):\n    return value\n");
