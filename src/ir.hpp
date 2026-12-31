@@ -25,8 +25,11 @@ private:
 };
 
 // Structural verifier for the current textual AIR prototype.
-// It checks register definitions/uses, labels, branches and function boundaries.
-// It does not yet perform type checking, dominance analysis or SSA validation.
 std::vector<std::string> verify_ir(const std::vector<std::string>& instructions);
+
+// Typed AIR verifier for explicitly typed instructions (for example add.i64,
+// cmp.lt.f64 and and.bool). This is a strict validation layer for the typed
+// instruction subset; the current lowerer does not yet emit all typed forms.
+std::vector<std::string> verify_typed_ir(const std::vector<std::string>& instructions);
 std::string dump_ir(const IRResult& result);
 }
