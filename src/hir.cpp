@@ -67,7 +67,7 @@ HirVerificationResult verify_hir(const HirFunction& function,
         case HirOpcode::Multiply:
         case HirOpcode::Divide: {
             if (instruction.operands.size() != 2)
-                fail(result, "arithmetic instruction requires two operands");
+                fail(result, "arithmetic instruction requires exactly two operands");
             const auto left = operand_type(0);
             const auto right = operand_type(1);
             if (left != instruction.type || right != instruction.type ||
@@ -79,7 +79,7 @@ HirVerificationResult verify_hir(const HirFunction& function,
         case HirOpcode::CompareEqual:
         case HirOpcode::CompareLess: {
             if (instruction.operands.size() != 2)
-                fail(result, "comparison instruction requires two operands");
+                fail(result, "comparison instruction requires exactly two operands");
             if (instruction.type != types.bool_type())
                 fail(result, "comparison result must be bool");
             const auto left = operand_type(0);
@@ -92,6 +92,8 @@ HirVerificationResult verify_hir(const HirFunction& function,
         case HirOpcode::Return: {
             if (instruction.operands.size() > 1)
                 fail(result, "return accepts at most one operand");
+            if (instruction.type != signature->result)
+                fail(result, "return instruction type does not match function result type");
             const auto expected = signature->result;
             const auto actual = instruction.operands.empty()
                 ? types.void_type() : operand_type(0);
