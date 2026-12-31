@@ -2,17 +2,19 @@
 
 Status: **Done** means implemented and covered by the current CI; **In progress** means implementation exists but coverage or hardening remains; **Planned** means not implemented.
 
-The project's independence boundaries and allowed external infrastructure are defined in [Toolchain Independence Policy](docs/architecture/toolchain-independence.md).
+The project's independence boundaries and allowed external infrastructure are defined in [Toolchain Independence Policy](docs/architecture/toolchain-independence.md). Performance requirements are defined in [Performance Architecture](docs/architecture/performance.md).
 
 ## M0 — Foundation
 - [x] Repository structure, initial specification and C++23 bootstrap build
 - [x] Lexer with source locations and indentation tokens
-- [ ] Broad lexer unit tests and fuzzing
+- [x] Initial lexer unit tests
+- [ ] Lexer fuzzing and broad edge-case coverage
 
 ## M1 — Parser and AST
 - [x] Initial AST and recursive-descent parser
 - [x] Indentation suites, declarations, functions, conditionals, loops and expressions
 - [x] Parser CLI and CI smoke test
+- [x] Initial parser unit tests
 - [ ] Error recovery hardening and parser golden tests
 
 ## M2 — Semantic analysis
@@ -54,4 +56,12 @@ The project's independence boundaries and allowed external infrastructure are de
 - [ ] WebAssembly and platform SDKs
 - [ ] Document platform-specific system and ABI dependencies
 
-AETHER is not yet a complete compiler, native compiler, self-hosted language or production-ready platform. A milestone is not complete until code, tests and documentation agree.
+## Performance track
+- [x] Establish performance architecture and benchmark acceptance policy
+- [ ] Specify ownership, borrowing, aliasing and deterministic destruction
+- [ ] Design typed HIR and typed SSA AIR for optimization
+- [ ] Implement native backend and correct optimized executables
+- [ ] Add reproducible benchmark suite against Rust and C++
+- [ ] Optimize measured bottlenecks without changing defined program behavior
+
+AETHER is not yet a complete compiler, native compiler, self-hosted language or production-ready platform. Runtime performance is unmeasured until native code generation and reproducible benchmarks exist. A milestone is not complete until code, tests and documentation agree.

@@ -2,7 +2,7 @@
 
 AETHER is an independent, general-purpose programming-language project. It has its own language specification, syntax, compiler front end, semantic analysis and intermediate representation. Its long-term goals include a self-hosted compiler, native compilation, a runtime, a standard library and cross-platform tooling.
 
-> **Current status:** early C++23 bootstrap compiler. The repository contains a lexer, recursive-descent parser/AST, an initial semantic analyzer, a textual AIR lowering pass and a structural AIR verifier. It is not yet a complete compiler, native compiler, self-hosted implementation or production language.
+> **Current status:** early C++23 bootstrap compiler. The repository contains a lexer, recursive-descent parser/AST, an initial semantic analyzer, a textual AIR lowering pass and structural/typed AIR verification foundations. It is not yet a complete compiler, native compiler, self-hosted implementation or production language.
 
 ## Design principles
 
@@ -13,8 +13,10 @@ AETHER is an independent, general-purpose programming-language project. It has i
 - External backend use is a documented toolchain dependency, not a claim that the language itself is built on that backend.
 - The compiler is currently bootstrapped in C++23. Self-hosting is a future milestone, not a current property.
 - Native targets and platform SDKs are added only when tested on real target environments.
+- Performance is a first-class design requirement. AETHER targets competitive optimized native performance against Rust and C++; any claim of matching or exceeding Rust must be supported by reproducible benchmarks.
+- High-level abstractions should avoid mandatory runtime overhead where semantics permit. Memory safety, correctness and predictable behavior must not be sacrificed for benchmark results.
 
-The exact boundary between AETHER-owned components and permitted external infrastructure is documented in [Toolchain Independence Policy](docs/architecture/toolchain-independence.md).
+See [Performance Architecture](docs/architecture/performance.md) and the [Toolchain Independence Policy](docs/architecture/toolchain-independence.md).
 
 ## Build and test
 
@@ -35,7 +37,7 @@ ctest --test-dir build --output-on-failure
 - Parser: initial declarations, functions, conditionals, while loops, returns and expressions.
 - Semantic analysis: initial scopes, symbol lookup, primitive expression types, function signatures and argument checks. This is incomplete and must be expanded.
 - AIR: first textual lowering of constants, loads/stores, arithmetic, comparisons, calls, returns, if/else and while control flow.
-- AIR verifier: checks module structure, temporary register definitions/uses, branch labels and function boundaries. It is not a type verifier or SSA verifier.
+- AIR verifier: checks module structure, temporary register definitions/uses, branch labels and function boundaries. Typed-instruction verification is a foundation, not end-to-end typed SSA.
 
 ## Repository map
 
@@ -44,6 +46,7 @@ ctest --test-dir build --output-on-failure
 - `src/`: bootstrap compiler implementation.
 - `examples/`: AETHER source examples.
 - `tests/`: automated tests and test plans.
+- `benchmarks/`: performance benchmark policy and future suite.
 - `ROADMAP.md`: staged milestones and acceptance criteria.
 
 ## Independence statement
