@@ -28,6 +28,7 @@ private:
     std::unique_ptr<Node> statement();
     std::unique_ptr<Node> declaration();
     std::unique_ptr<Node> function_decl();
+    std::unique_ptr<Node> struct_decl();
     std::unique_ptr<Node> binding_decl(bool mutable_binding);
     std::unique_ptr<Node> if_stmt();
     std::unique_ptr<Node> while_stmt();
