@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080b12">
+  <meta name="description" content="The official AETHER language workspace. Write, inspect and compile AETHER source in your browser.">
+  <title>AETHER — Language Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="AETHER home"><span class="brand-mark">A</span><span>AETHER<span class="brand-sub">LANGUAGE STUDIO</span></span></a>
+    <nav><a href="#workspace">Workspace</a><a href="https://github.com/worldnewsportal/AETHER" target="_blank" rel="noreferrer">GitHub ↗</a><a href="https://github.com/worldnewsportal/AETHER/tree/main/docs" target="_blank" rel="noreferrer">Documentation ↗</a></nav>
+    <div class="top-status"><i></i><span id="engineStatus">Loading compiler</span></div>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="eyebrow"><span></span> THE OFFICIAL AETHER DEVELOPMENT ENVIRONMENT</div>
+      <h1>Build beyond<br><em>the ordinary.</em></h1>
+      <p class="hero-copy">A language with its own syntax, compiler front end and intermediate representation. Explore the real AETHER compiler directly in your browser.</p>
+      <div class="hero-actions"><a class="primary-link" href="#workspace">Open language studio <span>↘</span></a><a class="quiet-link" href="https://github.com/worldnewsportal/AETHER" target="_blank" rel="noreferrer">Explore source code ↗</a></div>
+      <div class="hero-meta"><span>PROJECT VERSION <b>0.4.0 · EARLY DEVELOPMENT</b></span><span>COMPILER TARGET <b>WEBASSEMBLY</b></span></div>
+    </section>
+
+    <section class="workspace" id="workspace">
+      <div class="section-heading"><div><div class="eyebrow">01 / INTERACTIVE WORKSPACE</div><h2>AETHER Studio</h2></div><div class="workspace-note">Your code stays in this browser session.</div></div>
+      <div class="ide">
+        <div class="ide-bar"><div class="window-dots"><i></i><i></i><i></i></div><div class="project-name"><span class="folder-icon">▰</span> playground <span class="slash">/</span> main.ae</div><div class="ide-version">AETHER 0.4.0</div></div>
+        <div class="toolbar">
+          <div class="file-tab"><span>◇</span> main.ae <b></b></div>
+          <div class="tool-actions"><button id="sampleBtn" class="tool-button">Load example</button><button id="downloadBtn" class="tool-button">↓ Export</button><button id="runBtn" class="compile-button" disabled><span>▶</span> Compile</button></div>
+        </div>
+        <div class="editor-layout">
+          <div class="editor-wrap"><div class="editor-gutter" id="gutter">1</div><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="AETHER source editor"></textarea></div>
+          <aside class="side-panel"><div class="panel-title">COMPILER PIPELINE</div>
+            <button class="stage active" data-command="check"><span class="stage-num">01</span><span><b>Semantic check</b><small>Types · names · functions</small></span><span class="stage-arrow">↗</span></button>
+            <button class="stage" data-command="lex"><span class="stage-num">02</span><span><b>Lexical analysis</b><small>Tokens and locations</small></span><span class="stage-arrow">↗</span></button>
+            <button class="stage" data-command="parse"><span class="stage-num">03</span><span><b>Syntax tree</b><small>Parser output · AST</small></span><span class="stage-arrow">↗</span></button>
+            <button class="stage" data-command="ir"><span class="stage-num">04</span><span><b>AIR generation</b><small>Intermediate representation</small></span><span class="stage-arrow">↗</span></button>
+            <div class="pipeline-foot"><span class="pulse"></span><span id="pipelineStatus">Compiler initialising…</span></div>
+          </aside>
+        </div>
+        <div class="console">
+          <div class="console-head"><div><span class="console-dot"></span> OUTPUT</div><div class="console-controls"><span id="resultLabel">READY</span><button id="clearBtn" aria-label="Clear output">Clear</button></div></div>
+          <pre id="output" aria-live="polite">AETHER Studio is preparing the WebAssembly compiler…</pre>
+        </div>
+        <div class="ide-foot"><span><i class="tiny-green"></i><span id="bottomStatus">Initialising</span></span><span>UTF-8 <b>·</b> AETHER <b>·</b> Browser compiler</span></div>
+      </div>
+      <p class="capability-note"><strong>Honest capability note.</strong> This workspace runs the repository's actual C++23 bootstrap compiler compiled to WebAssembly. It currently supports lexing, parsing, semantic checking and AIR output. It does not execute AETHER programs or generate native machine code yet.</p>
+    </section>
+
+    <section class="features">
+      <div class="eyebrow">02 / LANGUAGE FOUNDATION</div><h2>One language.<br><em>A growing toolchain.</em></h2>
+      <div class="feature-grid">
+        <article><span>01</span><h3>Own language front end</h3><p>AETHER-owned lexer, parser, syntax tree and early semantic analysis.</p></article>
+        <article><span>02</span><h3>Intermediate representation</h3><p>Inspect the current textual AETHER IR and its control-flow lowering.</p></article>
+        <article><span>03</span><h3>Open development</h3><p>Compiler implementation, specifications, roadmap and tests are developed in public.</p></article>
+      </div>
+    </section>
+  </main>
+  <footer><a class="brand footer-brand" href="./"><span class="brand-mark">A</span><span>AETHER<span class="brand-sub">LANGUAGE STUDIO</span></span></a><span>Designed for the next generation of software.</span><a href="https://github.com/worldnewsportal/AETHER" target="_blank" rel="noreferrer">SOURCE ↗</a></footer>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
