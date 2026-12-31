@@ -7,7 +7,7 @@ const char* node_name(NodeKind k) {
     switch(k) {
     case NodeKind::Module:return "Module"; case NodeKind::Block:return "Block";
     case NodeKind::LetDecl:return "Let"; case NodeKind::VarDecl:return "Var"; case NodeKind::AssignStmt:return "Assign";
-    case NodeKind::Function:return "Function"; case NodeKind::TypeParameter:return "TypeParameter"; case NodeKind::TypeArgument:return "TypeArgument";
+    case NodeKind::Function:return "Function"; case NodeKind::StructDecl:return "Struct"; case NodeKind::FieldDecl:return "Field"; case NodeKind::TypeParameter:return "TypeParameter"; case NodeKind::TypeArgument:return "TypeArgument";
     case NodeKind::Parameter:return "Parameter"; case NodeKind::ReturnStmt:return "Return"; case NodeKind::IfStmt:return "If";
     case NodeKind::WhileStmt:return "While"; case NodeKind::ExprStmt:return "ExpressionStatement";
     case NodeKind::Identifier:return "Identifier"; case NodeKind::Integer:return "Integer"; case NodeKind::Float:return "Float";
@@ -31,6 +31,7 @@ ParseResult Parser::parse(){
 }
 std::unique_ptr<Node> Parser::statement(){return declaration();}
 std::unique_ptr<Node> Parser::declaration(){
+    if(match(TokenKind::Struct))return struct_decl();
     if(match(TokenKind::Fn))return function_decl();
     if(match(TokenKind::Let))return binding_decl(false);
     if(match(TokenKind::Var))return binding_decl(true);
@@ -58,6 +59,31 @@ std::unique_ptr<Node> Parser::binding_decl(bool mut){
     if(match(TokenKind::Colon))n->value+=":"+type_name();
     consume(TokenKind::Equal,"expected '=' in binding");n->children.push_back(expression());
     if(!match(TokenKind::Newline)&&!check(TokenKind::Dedent)&&!check(TokenKind::End))consume(TokenKind::Newline,"expected end of binding");return n;
+}
+std::unique_ptr<Node> Parser::struct_decl(){
+    const auto name=consume(TokenKind::Identifier,"expected struct name");
+    auto declaration=std::make_unique<Node>(NodeKind::StructDecl,name.lexeme,name.location);
+    if(match(TokenKind::Less)){
+        do{
+            const auto parameter=consume(TokenKind::Identifier,"expected generic type parameter");
+            declaration->children.push_back(std::make_unique<Node>(NodeKind::TypeParameter,parameter.lexeme,parameter.location));
+        }while(match(TokenKind::Comma));
+        consume(TokenKind::Greater,"expected '>' after struct type parameters");
+    }
+    consume(TokenKind::Colon,"expected ':' after struct name");
+    consume(TokenKind::Newline,"expected newline before struct fields");
+    consume(TokenKind::Indent,"expected an indented struct body");
+    while(!check(TokenKind::Dedent)&&!check(TokenKind::End)){
+        if(match(TokenKind::Newline))continue;
+        const auto field_name=consume(TokenKind::Identifier,"expected field name");
+        consume(TokenKind::Colon,"expected ':' after field name");
+        auto field=std::make_unique<Node>(NodeKind::FieldDecl,field_name.lexeme+":"+type_name(),field_name.location);
+        declaration->children.push_back(std::move(field));
+        if(!match(TokenKind::Newline)&&!check(TokenKind::Dedent)&&!check(TokenKind::End))
+            consume(TokenKind::Newline,"expected end of struct field");
+    }
+    consume(TokenKind::Dedent,"expected end of struct body");
+    return declaration;
 }
 std::unique_ptr<Node> Parser::function_decl(){
     auto name=consume(TokenKind::Identifier,"expected function name");auto fn=std::make_unique<Node>(NodeKind::Function,name.lexeme,name.location);
