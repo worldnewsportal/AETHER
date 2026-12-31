@@ -27,7 +27,9 @@ The project's independence boundaries and allowed external infrastructure are de
 ## M3 — Custom intermediate representation
 - [x] Initial textual AIR lowering prototype
 - [x] Structural verifier for register definitions/uses, labels and function boundaries
-- [ ] Typed AIR and type verifier
+- [x] Typed-instruction verification foundation for primitive operations and boolean branches
+- [ ] End-to-end typed AIR lowering (typed loads, parameters, calls and returns)
+- [ ] Complete type rules and type verifier coverage
 - [ ] Control-flow graph and SSA
 - [ ] Optimization passes and pass manager
 - [ ] AIR serialization and compatibility policy
