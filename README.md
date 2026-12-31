@@ -2,7 +2,7 @@
 
 AETHER is an independent, general-purpose programming-language project. Its long-term goals are a self-hosted compiler, native code generation, a runtime, a standard library, and cross-platform SDKs.
 
-> **Current status:** early bootstrap. The repository contains a C++23 bootstrap lexer and an initial recursive-descent parser/AST. It is not yet a complete compiler, native compiler, self-hosted implementation, or production language.
+> **Current status:** early C++23 bootstrap compiler. The repository contains a lexer, recursive-descent parser/AST, an initial semantic analyzer, and a first textual AIR lowering pass. It is not yet a complete compiler, native compiler, self-hosted implementation, or production language.
 
 ## Design principles
 
@@ -13,23 +13,30 @@ AETHER is an independent, general-purpose programming-language project. Its long
 - Bootstrap tools are temporary implementation tools; the eventual compiler is intended to be self-hosted.
 - Native targets and platform SDKs are added only when tested on real target environments.
 
-## Bootstrap commands
+## Build and test
 
 ```sh
-cmake -S . -B build
-cmake --build build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 
 ./build/aether lex examples/hello.ae
 ./build/aether parse examples/hello.ae
+./build/aether check examples/hello.ae
+./build/aether ir examples/hello.ae
 ```
 
-The lexer recognizes identifiers, numeric and string literals, keywords, punctuation, operators, newlines, indentation and dedentation. The parser builds an AST for the currently implemented declarations, functions, conditionals, loops, returns and expressions. This parser is an early milestone and does not yet perform semantic type checking or execution.
+## Current compiler pipeline
+
+- Lexer: identifiers, literals, keywords, punctuation, operators, newlines, indentation and dedentation.
+- Parser: initial declarations, functions, conditionals, while loops, returns and expressions.
+- Semantic analysis: initial scopes, symbol lookup, primitive expression types, function signatures and argument checks. This is incomplete and must be expanded.
+- AIR: first textual lowering of constants, loads/stores, arithmetic, comparisons, calls, returns, if/else and while control flow.
 
 ## Repository map
 
 - `docs/spec/`: normative language design.
-- `docs/architecture/`: compiler and runtime architecture.
+- `docs/architecture/`: compiler, semantic analysis and AIR design.
 - `src/`: bootstrap compiler implementation.
 - `examples/`: AETHER source examples.
 - `tests/`: automated tests and test plans.
@@ -37,7 +44,7 @@ The lexer recognizes identifiers, numeric and string literals, keywords, punctua
 
 ## Independence statement
 
-AETHER source programs are not translated to Python, JavaScript, C, or C++. The current bootstrap compiler components are implemented in C++23 so they can run as native host tools. This is a bootstrap implementation dependency, not the target language semantics. Full independence requires a self-hosted compiler and independently implemented runtime and backends; those milestones are not complete.
+AETHER source programs are not translated to Python, JavaScript, C, or C++. The current bootstrap compiler is implemented in C++23 so it can run as a native host tool. This is a bootstrap implementation dependency, not the target language semantics. Full independence requires a self-hosted compiler and independently implemented runtime and backends; those milestones are not complete.
 
 ## License
 
