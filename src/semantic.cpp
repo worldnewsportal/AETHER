@@ -1,6 +1,7 @@
 #include "semantic.hpp"
 #include <algorithm>
 #include <utility>
+#include <unordered_set>
 
 namespace aether {
 namespace {
@@ -70,6 +71,7 @@ void SemanticAnalyzer::validate_type(const std::string& type,const std::vector<s
     for(const auto& argument:arguments)validate_type(argument,generic_parameters,node);
 }
 void SemanticAnalyzer::predeclare_types(const Node& module){
+    // Register every constructor before validating fields so forward and recursive references work.
     for(const auto& child:module.children)if(child->kind==NodeKind::StructDecl){
         std::vector<std::string> parameters;
         for(const auto& member:child->children)if(member->kind==NodeKind::TypeParameter){
@@ -79,8 +81,19 @@ void SemanticAnalyzer::predeclare_types(const Node& module){
         }
         if(type_constructors_.contains(child->value))error(*child,"duplicate type declaration '"+child->value+"'");
         else type_constructors_.emplace(child->value,parameters.size());
-        for(const auto& member:child->children)if(member->kind==NodeKind::FieldDecl)
-            validate_type(annotation(member->value),parameters,*member);
+    }
+    for(const auto& child:module.children)if(child->kind==NodeKind::StructDecl){
+        std::vector<std::string> parameters;
+        std::unordered_set<std::string> field_names;
+        for(const auto& member:child->children){
+            if(member->kind==NodeKind::TypeParameter)parameters.push_back(member->value);
+            else if(member->kind==NodeKind::FieldDecl){
+                const auto separator=member->value.find(':');
+                const auto field_name=member->value.substr(0,separator);
+                if(!field_names.insert(field_name).second)error(*member,"duplicate field '"+field_name+"' in struct '"+child->value+"'");
+                validate_type(annotation(member->value),parameters,*member);
+            }
+        }
     }
 }
 void SemanticAnalyzer::predeclare_functions(const Node& module){
