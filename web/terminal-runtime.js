@@ -17,6 +17,16 @@ function tokenize(input){
 }
 export class AetherBrowserRuntime{
   constructor(){this.cwd=ROOT;this.files=new Map();this.directories=new Set(["/","/workspace","/workspace/sdk","/workspace/sdk/templates","/workspace/sdk/templates/console","/workspace/sdk/templates/console/src","/workspace/sdk/stdlib"]);this.files.set("/workspace/main.ae","");}
+  replaceProject(files){
+    this.files.clear();
+    this.directories=new Set(["/","/workspace","/workspace/sdk","/workspace/sdk/templates","/workspace/sdk/templates/console","/workspace/sdk/templates/console/src","/workspace/sdk/stdlib"]);
+    for(const [relativePath,content] of Object.entries(files||{})){
+      const full=this.resolve("/workspace/"+relativePath);
+      const parts=full.split("/").filter(Boolean);let current="";
+      for(const part of parts.slice(0,-1)){current+="/"+part;this.directories.add(current);}
+      this.files.set(full,String(content));
+    }
+  }
   resolve(path="."){if(!path||path===".")return this.cwd;const parts=(path.startsWith("/")?path:this.cwd+"/"+path).split("/");const out=[];for(const p of parts){if(!p||p===".")continue;if(p==="..")out.pop();else out.push(p);}return "/"+out.join("/");}
   exists(path){return this.files.has(path)||this.directories.has(path);}
   writeFile(path,value){const full=this.resolve(path);if(this.directories.has(full))throw new Error("is a directory: "+path);const parent=full.slice(0,full.lastIndexOf("/"))||"/";if(!this.directories.has(parent))throw new Error("parent directory does not exist: "+parent);this.files.set(full,String(value));}
