@@ -7,7 +7,7 @@ const char* node_name(NodeKind k) {
     switch(k) {
     case NodeKind::Module:return "Module"; case NodeKind::Block:return "Block";
     case NodeKind::LetDecl:return "Let"; case NodeKind::VarDecl:return "Var"; case NodeKind::AssignStmt:return "Assign";
-    case NodeKind::Function:return "Function"; case NodeKind::TypeParameter:return "TypeParameter";
+    case NodeKind::Function:return "Function"; case NodeKind::TypeParameter:return "TypeParameter"; case NodeKind::TypeArgument:return "TypeArgument";
     case NodeKind::Parameter:return "Parameter"; case NodeKind::ReturnStmt:return "Return"; case NodeKind::IfStmt:return "If";
     case NodeKind::WhileStmt:return "While"; case NodeKind::ExprStmt:return "ExpressionStatement";
     case NodeKind::Identifier:return "Identifier"; case NodeKind::Integer:return "Integer"; case NodeKind::Float:return "Float";
@@ -89,9 +89,55 @@ int Parser::precedence(TokenKind k) const {
     case TokenKind::Plus:case TokenKind::Minus:return 5;case TokenKind::Star:case TokenKind::Slash:case TokenKind::Percent:return 6;default:return 0;}
 }
 std::unique_ptr<Node> Parser::expression(){return parse_precedence(1);}
+bool Parser::explicit_generic_call_ahead() const {
+    if(!check(TokenKind::Less) || current_==0 || tokens_[current_-1].kind!=TokenKind::Identifier)return false;
+    int depth=0;
+    for(std::size_t i=current_;i<tokens_.size();++i){
+        if(tokens_[i].kind==TokenKind::Less)++depth;
+        else if(tokens_[i].kind==TokenKind::Greater){
+            --depth;
+            if(depth==0)return i+1<tokens_.size()&&tokens_[i+1].kind==TokenKind::LeftParen;
+            if(depth<0)return false;
+        } else if(tokens_[i].kind==TokenKind::End||tokens_[i].kind==TokenKind::Newline)return false;
+    }
+    return false;
+}
 std::unique_ptr<Node> Parser::parse_precedence(int min){
-    auto left=unary();while(precedence(peek().kind)>=min){auto op=advance();auto right=parse_precedence(precedence(op.kind)+1);left=make_binary(std::move(left),op,std::move(right));}
-    while(match(TokenKind::LeftParen)){auto call=std::make_unique<Node>(NodeKind::CallExpr,"",left->location);call->children.push_back(std::move(left));if(!check(TokenKind::RightParen))do{call->children.push_back(expression());}while(match(TokenKind::Comma));consume(TokenKind::RightParen,"expected ')' after call arguments");left=std::move(call);}return left;
+    auto left=unary();
+    while(true){
+        if(check(TokenKind::LeftParen)){
+            advance();
+            auto call=std::make_unique<Node>(NodeKind::CallExpr,"",left->location);
+            call->children.push_back(std::move(left));
+            if(!check(TokenKind::RightParen))do{call->children.push_back(expression());}while(match(TokenKind::Comma));
+            consume(TokenKind::RightParen,"expected ')' after call arguments");
+            left=std::move(call);
+            continue;
+        }
+        if(explicit_generic_call_ahead()){
+            const auto location=left->location;
+            advance();
+            std::vector<std::unique_ptr<Node>> type_arguments;
+            do{
+                const auto type_location=peek().location;
+                type_arguments.push_back(std::make_unique<Node>(NodeKind::TypeArgument,type_name(),type_location));
+            }while(match(TokenKind::Comma));
+            consume(TokenKind::Greater,"expected '>' after explicit generic type arguments");
+            consume(TokenKind::LeftParen,"expected '(' after explicit generic type arguments");
+            auto call=std::make_unique<Node>(NodeKind::CallExpr,"",location);
+            call->children.push_back(std::move(left));
+            for(auto& type_argument:type_arguments)call->children.push_back(std::move(type_argument));
+            if(!check(TokenKind::RightParen))do{call->children.push_back(expression());}while(match(TokenKind::Comma));
+            consume(TokenKind::RightParen,"expected ')' after call arguments");
+            left=std::move(call);
+            continue;
+        }
+        if(precedence(peek().kind)<min)break;
+        auto op=advance();
+        auto right=parse_precedence(precedence(op.kind)+1);
+        left=make_binary(std::move(left),op,std::move(right));
+    }
+    return left;
 }
 std::unique_ptr<Node> Parser::make_binary(std::unique_ptr<Node> l,const Token& op,std::unique_ptr<Node> r){auto n=std::make_unique<Node>(NodeKind::BinaryExpr,op.lexeme,op.location);n->children.push_back(std::move(l));n->children.push_back(std::move(r));return n;}
 std::unique_ptr<Node> Parser::unary(){if(match(TokenKind::Minus)||match(TokenKind::Not)){auto op=previous();auto n=std::make_unique<Node>(NodeKind::UnaryExpr,op.lexeme,op.location);n->children.push_back(unary());return n;}return primary();}
