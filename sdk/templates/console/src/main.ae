@@ -1,0 +1,5 @@
+# Minimal AETHER SDK starter source.
+# The current compiler front end can parse and semantically check this shape.
+fn main():
+    let message = "Hello from AETHER"
+    print(message)

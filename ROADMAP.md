@@ -45,11 +45,15 @@ The project's independence boundaries and allowed external infrastructure are de
 - [ ] Evaluate whether a custom machine-code backend is worth the maintenance cost
 
 ## M5 — Ecosystem
+- [x] Initial SDK manifest contract and console project template (design foundation only)
+- [ ] Implement manifest parser, validation and lockfile
 - [ ] Standard library and package manager
 - [ ] Debugger integration, formatter and language server
+- [x] Browser terminal for existing compiler commands (not an OS shell)
 - [ ] Generics, user-defined types, ownership and concurrency
 
 ## M6 — Self-hosting and platforms
+- [ ] Complete and distribute a versioned SDK (compiler, stdlib, package manager and target toolchains)
 - [ ] Compiler implementation in AETHER
 - [ ] Bootstrap compiler builds the AETHER compiler
 - [ ] Self-hosted compiler rebuilds itself with reproducibility checks

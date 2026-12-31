@@ -16,7 +16,7 @@ AETHER is an independent, general-purpose programming-language project. It has i
 - Performance is a first-class design requirement. AETHER targets competitive optimized native performance against Rust and C++; any claim of matching or exceeding Rust must be supported by reproducible benchmarks.
 - High-level abstractions should avoid mandatory runtime overhead where semantics permit. Memory safety, correctness and predictable behavior must not be sacrificed for benchmark results.
 
-See [Performance Architecture](docs/architecture/performance.md) and the [Toolchain Independence Policy](docs/architecture/toolchain-independence.md).
+See [Performance Architecture](docs/architecture/performance.md), the [Toolchain Independence Policy](docs/architecture/toolchain-independence.md), and the [SDK foundation](sdk/README.md).
 
 ## Build and test
 
@@ -47,11 +47,12 @@ ctest --test-dir build --output-on-failure
 - `examples/`: AETHER source examples.
 - `tests/`: automated tests and test plans.
 - `benchmarks/`: performance benchmark policy and future suite.
+- `sdk/`: initial SDK manifest contract, console project template and standard-library architecture.
 - `ROADMAP.md`: staged milestones and acceptance criteria.
 
 ## Independence statement
 
-AETHER already has a project-owned language specification, lexer, parser, semantic analyzer and initial AIR lowering. The current compiler host is C++23, and native code generation has not yet been implemented. The project permits LLVM as a possible initial backend and platform linkers as integration components. Therefore AETHER is an independently designed language with its own early compiler front end, but it is **not yet self-hosted and does not yet have a complete independent native toolchain**.
+AETHER already has a project-owned language specification, lexer, parser, semantic analyzer and initial AIR lowering. The current compiler host is C++23, and native code generation has not yet been implemented. The browser workspace includes CodeMirror 6 and a limited AETHER command terminal; it is not a general-purpose OS shell. The SDK directory currently contains a draft manifest contract and starter template, not an installable SDK or implemented standard library. The project permits LLVM as a possible initial backend and platform linkers as integration components. Therefore AETHER is an independently designed language with its own early compiler front end, but it is **not yet self-hosted and does not yet have a complete independent native toolchain**.
 
 ## License
 

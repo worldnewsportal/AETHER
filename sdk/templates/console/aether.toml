@@ -1,0 +1,16 @@
+# AETHER package manifest — initial SDK contract
+# This file is a specification/template only; current compiler does not parse it.
+[package]
+name = "hello-aether"
+version = "0.1.0"
+edition = "2026"
+description = "A minimal AETHER application"
+
+[application]
+entry = "src/main.ae"
+
+[build]
+profile = "debug"
+
+[dependencies]
+# dependency-name = "1.2.3"
