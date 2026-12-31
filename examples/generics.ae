@@ -1,0 +1,14 @@
+struct Box<T>:
+    value: T
+
+fn identity<T>(value: T) -> T:
+    return value
+
+fn accept(box: Box<i64>):
+    return
+
+fn main():
+    let number: i64 = identity<i64>(42)
+    let label: string = identity("AETHER")
+    print(number)
+    print(label)
