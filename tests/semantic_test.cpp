@@ -43,6 +43,12 @@ int main(){
  require(contains(missing_field.errors,"has no field 'other'"),"unknown struct fields are rejected");
  auto plain_struct=check("struct Point:\n    x: i64\nfn main():\n    let point: Point = Point(7)\n    let x: i64 = point.x\n");
  require(plain_struct.errors.empty(),"non-generic struct construction and field access work");
+ auto pair_struct=check("struct Pair<A, B>:\n    left: A\n    right: B\nfn main():\n    let pair = Pair(7, \"seven\")\n    let number: i64 = pair.left\n    let word: string = pair.right\n    let explicit: Pair<i64, string> = Pair<i64, string>(8, \"eight\")\n");
+ require(pair_struct.errors.empty(),"multi-parameter generic structs infer and substitute each field type");
+ auto nested_struct=check("struct Box<T>:\n    value: T\nstruct Nested<T>:\n    item: Box<T>\nfn main():\n    let nested = Nested(Box(42))\n    let result: i64 = nested.item.value\n");
+ require(nested_struct.errors.empty(),"nested generic constructors and chained member access resolve recursively");
+ auto repeated_struct=check("struct Duo<T>:\n    left: T\n    right: T\nfn main():\n    let bad = Duo(1, 2.0)\n");
+ require(contains(repeated_struct.errors,"constructor field 'right' expects i64, got f64"),"struct constructor enforces repeated generic field consistency");
  auto forward_types=check("struct Outer:\n    inner: Inner\nstruct Inner:\n    value: i64\nfn accept(value: Outer):\n    return\n");
  require(forward_types.errors.empty(),"struct types can refer to declarations that appear later");
  auto unknown_type=check("fn accept(value: Missing):\n    return\n");
