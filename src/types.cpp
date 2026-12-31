@@ -49,6 +49,16 @@ std::string TypeContext::function_key(const std::vector<TypeId>& parameters, Typ
     return key;
 }
 
+std::string TypeContext::applied_key(const std::string& constructor,
+                                     const std::vector<TypeId>& arguments) {
+    std::string key = std::to_string(constructor.size()) + ":" + constructor + ":";
+    for (const auto argument : arguments) {
+        key += std::to_string(argument.value);
+        key.push_back(',');
+    }
+    return key;
+}
+
 TypeId TypeContext::function_type(const std::vector<TypeId>& parameters, TypeId result) {
     if (!valid(result)) return error_;
     for (const auto parameter : parameters)
@@ -60,6 +70,39 @@ TypeId TypeContext::function_type(const std::vector<TypeId>& parameters, TypeId 
 
     const auto id = add(Type{TypeKind::Function, parameters, result});
     function_types_.emplace(std::move(key), id);
+    return id;
+}
+
+TypeId TypeContext::type_parameter(const std::string& parameter_name,
+                                   std::uint32_t owner, std::uint32_t index) {
+    if (parameter_name.empty()) return error_;
+    const auto key = std::to_string(owner) + ":" + std::to_string(index);
+    if (const auto found = type_parameters_.find(key); found != type_parameters_.end())
+        return found->second;
+
+    Type type{TypeKind::TypeParameter, {}, {}};
+    type.name = parameter_name;
+    type.owner = owner;
+    type.index = index;
+    const auto id = add(std::move(type));
+    type_parameters_.emplace(key, id);
+    return id;
+}
+
+TypeId TypeContext::applied_type(const std::string& constructor,
+                                 const std::vector<TypeId>& arguments) {
+    if (constructor.empty() || arguments.empty()) return error_;
+    for (const auto argument : arguments)
+        if (!valid(argument)) return error_;
+
+    auto key = applied_key(constructor, arguments);
+    if (const auto found = applied_types_.find(key); found != applied_types_.end())
+        return found->second;
+
+    Type type{TypeKind::Applied, arguments, {}};
+    type.name = constructor;
+    const auto id = add(std::move(type));
+    applied_types_.emplace(std::move(key), id);
     return id;
 }
 
@@ -81,6 +124,18 @@ std::string TypeContext::name(TypeId id) const {
             out << name(type->parameters[i]);
         }
         out << ") -> " << name(type->result);
+        return out.str();
+    }
+    case TypeKind::TypeParameter:
+        return type->name;
+    case TypeKind::Applied: {
+        std::ostringstream out;
+        out << type->name << '<';
+        for (std::size_t i = 0; i < type->parameters.size(); ++i) {
+            if (i != 0) out << ", ";
+            out << name(type->parameters[i]);
+        }
+        out << '>';
         return out.str();
     }
     }
