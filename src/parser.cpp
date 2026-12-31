@@ -7,7 +7,7 @@ const char* node_name(NodeKind k) {
     switch(k) {
     case NodeKind::Module:return "Module"; case NodeKind::Block:return "Block";
     case NodeKind::LetDecl:return "Let"; case NodeKind::VarDecl:return "Var"; case NodeKind::AssignStmt:return "Assign";
-    case NodeKind::Function:return "Function"; case NodeKind::StructDecl:return "Struct"; case NodeKind::FieldDecl:return "Field"; case NodeKind::TypeParameter:return "TypeParameter"; case NodeKind::TypeArgument:return "TypeArgument";
+    case NodeKind::Function:return "Function"; case NodeKind::StructDecl:return "Struct"; case NodeKind::FieldDecl:return "Field"; case NodeKind::TraitDecl:return "Trait"; case NodeKind::ImplDecl:return "Impl"; case NodeKind::PassStmt:return "Pass"; case NodeKind::TypeParameter:return "TypeParameter"; case NodeKind::TypeArgument:return "TypeArgument";
     case NodeKind::Parameter:return "Parameter"; case NodeKind::ReturnStmt:return "Return"; case NodeKind::IfStmt:return "If";
     case NodeKind::WhileStmt:return "While"; case NodeKind::ExprStmt:return "ExpressionStatement";
     case NodeKind::Identifier:return "Identifier"; case NodeKind::Integer:return "Integer"; case NodeKind::Float:return "Float";
@@ -23,7 +23,7 @@ bool Parser::check(TokenKind k) const { return peek().kind==k; }
 bool Parser::match(TokenKind k) { if(!check(k))return false; advance();return true; }
 const Token& Parser::advance(){if(!check(TokenKind::End))++current_;return previous();}
 const Token& Parser::consume(TokenKind k,const std::string& m){if(check(k))return advance();errors_.push_back(std::to_string(peek().location.line)+":"+std::to_string(peek().location.column)+": "+m);return peek();}
-void Parser::synchronize(){while(!check(TokenKind::End)){if(previous().kind==TokenKind::Newline)return;switch(peek().kind){case TokenKind::Let:case TokenKind::Var:case TokenKind::Fn:case TokenKind::If:case TokenKind::While:case TokenKind::Return:return;default:advance();}}}
+void Parser::synchronize(){while(!check(TokenKind::End)){if(previous().kind==TokenKind::Newline)return;switch(peek().kind){case TokenKind::Let:case TokenKind::Var:case TokenKind::Fn:case TokenKind::Trait:case TokenKind::Impl:case TokenKind::Struct:case TokenKind::If:case TokenKind::While:case TokenKind::Return:return;default:advance();}}}
 ParseResult Parser::parse(){
     auto root=std::make_unique<Node>(NodeKind::Module,"",peek().location);
     while(!check(TokenKind::End)){if(match(TokenKind::Newline))continue;auto s=statement();if(s)root->children.push_back(std::move(s));else synchronize();}
@@ -32,6 +32,9 @@ ParseResult Parser::parse(){
 std::unique_ptr<Node> Parser::statement(){return declaration();}
 std::unique_ptr<Node> Parser::declaration(){
     if(match(TokenKind::Struct))return struct_decl();
+    if(match(TokenKind::Trait))return trait_decl();
+    if(match(TokenKind::Impl))return impl_decl();
+    if(match(TokenKind::Pass)){auto n=std::make_unique<Node>(NodeKind::PassStmt,"",previous().location);match(TokenKind::Newline);return n;}
     if(match(TokenKind::Fn))return function_decl();
     if(match(TokenKind::Let))return binding_decl(false);
     if(match(TokenKind::Var))return binding_decl(true);
@@ -85,10 +88,38 @@ std::unique_ptr<Node> Parser::struct_decl(){
     consume(TokenKind::Dedent,"expected end of struct body");
     return declaration;
 }
+std::unique_ptr<Node> Parser::trait_decl(){
+    const auto name=consume(TokenKind::Identifier,"expected trait name");
+    auto declaration=std::make_unique<Node>(NodeKind::TraitDecl,name.lexeme,name.location);
+    consume(TokenKind::Colon,"expected ':' after trait name");
+    declaration->children.push_back(suite());
+    return declaration;
+}
+std::unique_ptr<Node> Parser::impl_decl(){
+    const auto trait=consume(TokenKind::Identifier,"expected trait name after 'impl'");
+    consume(TokenKind::For,"expected 'for' after trait name");
+    const auto target=type_name();
+    auto declaration=std::make_unique<Node>(NodeKind::ImplDecl,trait.lexeme+" for "+target,trait.location);
+    consume(TokenKind::Colon,"expected ':' after implementation target");
+    declaration->children.push_back(suite());
+    return declaration;
+}
 std::unique_ptr<Node> Parser::function_decl(){
     auto name=consume(TokenKind::Identifier,"expected function name");auto fn=std::make_unique<Node>(NodeKind::Function,name.lexeme,name.location);
     if(match(TokenKind::Less)){
-        do{auto p=consume(TokenKind::Identifier,"expected generic type parameter");fn->children.push_back(std::make_unique<Node>(NodeKind::TypeParameter,p.lexeme,p.location));}while(match(TokenKind::Comma));
+        do{
+            auto p=consume(TokenKind::Identifier,"expected generic type parameter");
+            std::string parameter=p.lexeme;
+            if(match(TokenKind::Colon)){
+                parameter+=":";
+                do{
+                    const auto bound=consume(TokenKind::Identifier,"expected trait name after ':'");
+                    if(parameter.back()!=':')parameter+="+";
+                    parameter+=bound.lexeme;
+                }while(match(TokenKind::Plus));
+            }
+            fn->children.push_back(std::make_unique<Node>(NodeKind::TypeParameter,std::move(parameter),p.location));
+        }while(match(TokenKind::Comma));
         consume(TokenKind::Greater,"expected '>' after generic type parameters");
     }
     consume(TokenKind::LeftParen,"expected '(' after function name");
