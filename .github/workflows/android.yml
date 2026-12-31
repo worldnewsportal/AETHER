@@ -50,15 +50,15 @@ jobs:
           set -euo pipefail
           echo "no" | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n aether-ci -k "system-images;android-35;google_apis;x86_64" -d pixel_2
           "$ANDROID_HOME/emulator/emulator" -avd aether-ci -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > /tmp/aether-emulator.log 2>&1 &
-          adb wait-for-device
-          for attempt in $(seq 1 60); do
+          timeout 180 adb wait-for-device || { cat /tmp/aether-emulator.log; adb devices; exit 1; }
+          for attempt in $(seq 1 30); do
             booted="$(adb shell getprop sys.boot_completed | tr -d '\r')"
             if [ "$booted" = "1" ]; then break; fi
             sleep 5
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" || { cat /tmp/aether-emulator.log; exit 1; }
           adb install "android/app/build/outputs/apk/debug/app-debug.apk"
-          adb shell am start -W -n com.aether.studio/.MainActivity | tee /tmp/aether-launch.txt
+          timeout 60 adb shell am start -W -n com.aether.studio/.MainActivity | tee /tmp/aether-launch.txt
           grep -q "Status: ok" /tmp/aether-launch.txt
           sleep 5
           adb shell pidof com.aether.studio > /tmp/aether-app-pid.txt
