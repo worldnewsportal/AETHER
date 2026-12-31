@@ -6,7 +6,7 @@ namespace aether {
 const char* node_name(NodeKind k) {
     switch(k) {
     case NodeKind::Module:return "Module"; case NodeKind::Block:return "Block";
-    case NodeKind::LetDecl:return "Let"; case NodeKind::VarDecl:return "Var";
+    case NodeKind::LetDecl:return "Let"; case NodeKind::VarDecl:return "Var"; case NodeKind::AssignStmt:return "Assign";
     case NodeKind::Function:return "Function"; case NodeKind::Parameter:return "Parameter";
     case NodeKind::ReturnStmt:return "Return"; case NodeKind::IfStmt:return "If";
     case NodeKind::WhileStmt:return "While"; case NodeKind::ExprStmt:return "ExpressionStatement";
@@ -41,6 +41,13 @@ std::unique_ptr<Node> Parser::declaration(){
     if(match(TokenKind::If))return if_stmt();
     if(match(TokenKind::While))return while_stmt();
     if(match(TokenKind::Return))return return_stmt();
+    if(check(TokenKind::Identifier) && current_+1<tokens_.size() && tokens_[current_+1].kind==TokenKind::Equal){
+        const auto name=advance(); advance();
+        auto assignment=std::make_unique<Node>(NodeKind::AssignStmt,name.lexeme,name.location);
+        assignment->children.push_back(expression());
+        if(!match(TokenKind::Newline)&&!check(TokenKind::Dedent)&&!check(TokenKind::End)) consume(TokenKind::Newline,"expected end of assignment");
+        return assignment;
+    }
     auto e=expression();
     auto n=std::make_unique<Node>(NodeKind::ExprStmt,"",e->location);n->children.push_back(std::move(e));
     if(!match(TokenKind::Newline)&&!check(TokenKind::Dedent)&&!check(TokenKind::End))consume(TokenKind::Newline,"expected end of statement");

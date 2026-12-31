@@ -23,7 +23,8 @@ The project's independence boundaries and allowed external infrastructure are de
 - [x] Primitive expression typing
 - [x] Function signature predeclaration and call checks
 - [x] Condition and return-type checks
-- [ ] Definite assignment, mutability rules and richer inference
+- [x] Assignment statements with immutable/mutable binding enforcement and type checks
+- [ ] Definite assignment and richer inference
 - [ ] Comprehensive semantic positive/negative tests
 
 ## M3 — Custom intermediate representation
@@ -99,7 +100,8 @@ The project's independence boundaries and allowed external infrastructure are de
 ## Performance track
 - [x] Establish performance architecture and benchmark acceptance policy
 - [x] Add canonical primitive and function type identities (initial TypeContext)
-- [ ] Specify ownership, borrowing, aliasing and deterministic destruction
+- [x] Publish initial ownership/borrowing/aliasing design contract
+- [ ] Implement ownership, borrowing, aliasing and deterministic destruction
 - [ ] Design typed HIR and typed SSA AIR for optimization
 - [ ] Implement native backend and correct optimized executables
 - [ ] Add reproducible benchmark suite against Rust and C++

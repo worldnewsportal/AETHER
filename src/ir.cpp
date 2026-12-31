@@ -118,6 +118,11 @@ void IRLowerer::statement(const Node& n) {
         emit("store " + name + ", " + value);
         break;
     }
+    case NodeKind::AssignStmt: {
+        const auto value = expression(*n.children[0]);
+        emit("store " + n.value + ", " + value);
+        break;
+    }
     case NodeKind::Function: {
         const auto arrow = n.value.find("->");
         const auto name = n.value.substr(0, arrow);

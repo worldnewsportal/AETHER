@@ -98,6 +98,16 @@ void SemanticAnalyzer::statement(const Node& n) {
         if(!declared.empty()&&declared!=inferred&&inferred!="<error>")error(n,"initializer type mismatch: declared "+declared+", inferred "+inferred);
         define(n.value.substr(0,n.value.find(':')),{declared.empty()?inferred:declared,n.kind==NodeKind::VarDecl},n);break;
     }
+    case NodeKind::AssignStmt:{
+        const auto* symbol=lookup(n.value);
+        const auto actual=expression_type(*n.children[0]);
+        if(symbol==nullptr) error(n,"cannot assign to unknown name: "+n.value);
+        else {
+            if(!symbol->mutable_binding) error(n,"cannot assign to immutable binding: "+n.value);
+            if(actual!="<error>"&&actual!=symbol->type) error(n,"assignment type mismatch: expected "+symbol->type+", got "+actual);
+        }
+        break;
+    }
     case NodeKind::Function:{
         const auto name=n.value.substr(0,n.value.find("->"));
         auto old=current_return_;current_return_=function_result(n.value);push_scope();

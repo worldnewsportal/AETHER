@@ -53,6 +53,14 @@ int main() {
         require(!result.errors.empty(), "unclosed parenthesis produces diagnostics");
     }
 
+    {
+        auto result = parse_source("fn main():\n    var count = 1\n    count = count + 1\n");
+        require(result.errors.empty(), "assignment statement parses");
+        const auto& body = *result.module->children[0]->children[0];
+        require(body.children.size() == 2, "declaration and assignment are retained");
+        require(body.children[1]->kind == aether::NodeKind::AssignStmt, "assignment has a dedicated AST node");
+    }
+
     std::cout << "AETHER parser tests: OK\n";
     return 0;
 }
