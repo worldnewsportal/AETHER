@@ -17,6 +17,7 @@ import android.text.Spanned
 import android.text.TextWatcher
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
+import android.widget.FrameLayout
 import android.view.KeyEvent
 import android.view.ViewGroup
 import android.widget.EditText
@@ -148,7 +149,7 @@ class MainActivity : Activity() {
         gutterScroll = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             isFillViewport = true
-            addView(gutter, ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(gutter, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         editor = EditText(this).apply {
             textSize = 13f
@@ -166,7 +167,7 @@ class MainActivity : Activity() {
         }
         val editorScroll = ScrollView(this).apply {
             isFillViewport = true
-            addView(editor, ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(editor, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             setOnScrollChangeListener { _, _, y, _, _ -> gutterScroll.scrollTo(0, y) }
         }
         editorPanel.addView(gutterScroll, LinearLayout.LayoutParams(dp(42), ViewGroup.LayoutParams.MATCH_PARENT))
@@ -199,9 +200,9 @@ class MainActivity : Activity() {
                 typeface = Typeface.MONOSPACE
                 setTextColor(Color.rgb(190, 211, 220))
                 setPadding(dp(10), dp(9), dp(10), dp(9))
-                textIsSelectable = true
+                setTextIsSelectable(true)
             }
-            addView(output, ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(output, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         root.addView(consoleScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.55f))
 
