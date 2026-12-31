@@ -10,7 +10,7 @@ const starter = ["# Welcome to AETHER","fn main():","    let greeting = \"Hello 
 const projectDatabase=new AetherProjectDatabase();
 let project=createProject("AETHER Playground",{"main.ae":starter});
 let activeFilePath="main.ae", projectLoaded=false, projectSaveTimer=null, openFilePaths=["main.ae"];
-let compiler=null, editor=null, selectedCommand="check", busy=false, capturedOut=[], capturedErr=[];
+let compiler=null, editor=null, terminalRuntime=null, selectedCommand="check", busy=false, capturedOut=[], capturedErr=[];
 const output=document.querySelector("#output"), runButton=document.querySelector("#runBtn");
 const engineStatus=document.querySelector("#engineStatus"), pipelineStatus=document.querySelector("#pipelineStatus"), bottomStatus=document.querySelector("#bottomStatus"), resultLabel=document.querySelector("#resultLabel");
 const footerStatus=document.querySelector("#footerStatus");
@@ -46,12 +46,13 @@ function renderProjectTree(){
     row.append(open,rename,remove);host.append(row);
   }
 }
-function syncActiveFile(){if(editor&&Object.hasOwn(project.files,activeFilePath))updateProjectFile(project,activeFilePath,editor.state.doc.toString());}
+function syncActiveFile(){if(editor&&Object.hasOwn(project.files,activeFilePath))updateProjectFile(project,activeFilePath,editor.state.doc.toString());if(terminalRuntime)terminalRuntime.replaceProject(project.files);}
 async function openProjectFile(path,shouldSync=true){
   if(!Object.hasOwn(project.files,path))return;if(shouldSync)syncActiveFile();activeFilePath=path;project.activeFile=path;if(!openFilePaths.includes(path))openFilePaths.push(path);
   editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:project.files[path]}});
   document.querySelector(".project-breadcrumb strong").textContent=path;
   renderOpenTabs();
+  if(terminalRuntime)terminalRuntime.replaceProject(project.files);
   renderProjectTree();setDirty(false);resultLabel.textContent="SAVED";editor.focus();
 }
 async function initializeProjectWorkspace(){
@@ -93,7 +94,8 @@ async function loadCompiler(){try{const {default:createAetherModule}=await impor
 async function compile(command){if(!compiler||busy)return;busy=true;runButton.disabled=true;resultLabel.textContent="COMPILING";showOutput("Running AETHER "+command+"…");try{capturedOut=[];capturedErr=[];const compilerPath="/"+activeFilePath;let directory="";for(const part of activeFilePath.split("/").slice(0,-1)){directory+="/"+part;try{compiler.FS.mkdir(directory);}catch{}}compiler.FS.writeFile(compilerPath,editor.state.doc.toString());let exitCode=0;try{exitCode=compiler.callMain([command,compilerPath]);}catch(error){if(typeof error?.status==="number")exitCode=error.status;else throw error;}const text=[capturedOut.join("\n"),capturedErr.join("\n")].filter(Boolean).join("\n");showOutput(text||(exitCode===0?"AETHER "+command+" completed with no textual output.":"Compiler exited with code "+exitCode));resultLabel.textContent=exitCode===0?"SUCCESS":"DIAGNOSTICS";pipelineStatus.textContent=exitCode===0?command+" completed":"Compiler reported errors";bottomStatus.textContent=exitCode===0?"Compiler stage passed":"Review compiler diagnostics";}catch(error){showOutput("Compiler invocation failed:\n"+(error?.stack||error));resultLabel.textContent="RUNTIME ERROR";}finally{busy=false;runButton.disabled=false;}}
 runButton.addEventListener("click",()=>{activatePanel("compilerPanel");compile(selectedCommand);});
 const terminalHost=document.querySelector("#terminal");
-const terminalRuntime=new AetherBrowserRuntime();
+terminalRuntime=new AetherBrowserRuntime();
+terminalRuntime.replaceProject(project.files);
 const terminal=new Terminal({cursorBlink:true,convertEol:true,scrollback:3000,fontFamily:"DM Mono, monospace",fontSize:12,lineHeight:1.45,theme:{background:"#070b11",foreground:"#c7d4e4",cursor:"#83e4df",selectionBackground:"#294657",black:"#101722",red:"#f09b91",green:"#83d6ad",yellow:"#e3c27a",blue:"#8baaff",magenta:"#c6a0e8",cyan:"#83e4df",white:"#dce6f2",brightBlack:"#65758a",brightRed:"#ffaaa0",brightGreen:"#9ae8bd",brightYellow:"#f0d28e",brightBlue:"#a4bbff",brightMagenta:"#d8b2f7",brightCyan:"#9af2ec",brightWhite:"#ffffff"}});
 const fitAddon=new FitAddon();terminal.loadAddon(fitAddon);terminal.open(terminalHost);
 function terminalPrompt(){terminal.write("\r\n\x1b[38;2;131;228;223maether\x1b[0m › ");}
