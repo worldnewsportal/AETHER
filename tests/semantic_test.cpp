@@ -31,6 +31,16 @@ int main(){
  require(explicit_ok.errors.empty(),"explicit generic type argument is accepted");
  auto explicit_bad=check("fn identity<T>(value: T) -> T:\n    return value\nfn main():\n    identity<string>(42)\n");
  require(contains(explicit_bad.errors,"argument type mismatch"),"explicit generic type conflicts with argument type");
+ auto declared_struct=check("struct Box<T>:\n    value: T\nfn accept(box: Box<i64>):\n    return\nfn main():\n    return\n");
+ require(declared_struct.errors.empty(),"declared generic struct type is accepted with matching arity");
+ auto unknown_type=check("fn accept(value: Missing):\n    return\n");
+ require(contains(unknown_type.errors,"unknown type 'Missing'"),"unknown named types are rejected");
+ auto unknown_constructor=check("fn accept(value: Box<i64>):\n    return\n");
+ require(contains(unknown_constructor.errors,"unknown type constructor 'Box'"),"undeclared generic type constructors are rejected");
+ auto wrong_struct_arity=check("struct Box<T>:\n    value: T\nfn accept(value: Box<i64, string>):\n    return\n");
+ require(contains(wrong_struct_arity.errors,"expects 1 type argument(s), got 2"),"generic struct type arity is enforced");
+ auto bad_field=check("struct Broken<T>:\n    value: Missing\n");
+ require(contains(bad_field.errors,"unknown type 'Missing'"),"struct field types are validated");
  auto explicit_arity=check("fn pair<A, B>(a: A, b: B) -> A:\n    return a\nfn main():\n    pair<i64>(1, 2)\n");
  require(contains(explicit_arity.errors,"expects 2 explicit type arguments"),"explicit generic type argument arity is checked");
  auto nongeneric=check("fn one(value: i64) -> i64:\n    return value\nfn main():\n    one<i64>(1)\n");
