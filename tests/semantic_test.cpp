@@ -33,6 +33,16 @@ int main(){
  require(contains(explicit_bad.errors,"argument type mismatch"),"explicit generic type conflicts with argument type");
  auto declared_struct=check("struct Box<T>:\n    value: T\nfn accept(box: Box<i64>):\n    return\nfn main():\n    return\n");
  require(declared_struct.errors.empty(),"declared generic struct type is accepted with matching arity");
+ auto constructed_struct=check("struct Box<T>:\n    value: T\nfn main():\n    let box: Box<i64> = Box(42)\n    let value: i64 = box.value\n");
+ require(constructed_struct.errors.empty(),"generic struct constructor infers type arguments and field access resolves its type");
+ auto explicit_construct=check("struct Box<T>:\n    value: T\nfn main():\n    let box: Box<i64> = Box<i64>(42)\n    let value: i64 = box.value\n");
+ require(explicit_construct.errors.empty(),"generic struct constructor accepts explicit type arguments");
+ auto wrong_construct=check("struct Box<T>:\n    value: T\nfn main():\n    let box = Box<i64>(\"wrong\")\n");
+ require(contains(wrong_construct.errors,"constructor field 'value' expects i64, got string"),"generic struct constructor validates field value types");
+ auto missing_field=check("struct Box<T>:\n    value: T\nfn main():\n    let box = Box(42)\n    let missing = box.other\n");
+ require(contains(missing_field.errors,"has no field 'other'"),"unknown struct fields are rejected");
+ auto plain_struct=check("struct Point:\n    x: i64\nfn main():\n    let point: Point = Point(7)\n    let x: i64 = point.x\n");
+ require(plain_struct.errors.empty(),"non-generic struct construction and field access work");
  auto forward_types=check("struct Outer:\n    inner: Inner\nstruct Inner:\n    value: i64\nfn accept(value: Outer):\n    return\n");
  require(forward_types.errors.empty(),"struct types can refer to declarations that appear later");
  auto unknown_type=check("fn accept(value: Missing):\n    return\n");
