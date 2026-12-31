@@ -27,6 +27,14 @@ int main(){
  require(contains(nested.errors,"argument type mismatch"),"nested generic application mismatch is rejected");
  auto repeated=check("fn same<T>(a: T, b: T) -> T:\n    return a\nfn main():\n    let result = same(1, 2.0)\n");
  require(contains(repeated.errors,"argument type mismatch"),"one generic parameter cannot infer conflicting types");
+ auto explicit_ok=check("fn identity<T>(value: T) -> T:\n    return value\nfn main():\n    let n: i64 = identity<i64>(42)\n");
+ require(explicit_ok.errors.empty(),"explicit generic type argument is accepted");
+ auto explicit_bad=check("fn identity<T>(value: T) -> T:\n    return value\nfn main():\n    identity<string>(42)\n");
+ require(contains(explicit_bad.errors,"argument type mismatch"),"explicit generic type conflicts with argument type");
+ auto explicit_arity=check("fn pair<A, B>(a: A, b: B) -> A:\n    return a\nfn main():\n    pair<i64>(1, 2)\n");
+ require(contains(explicit_arity.errors,"expects 2 explicit type arguments"),"explicit generic type argument arity is checked");
+ auto nongeneric=check("fn one(value: i64) -> i64:\n    return value\nfn main():\n    one<i64>(1)\n");
+ require(contains(nongeneric.errors,"is not generic"),"non-generic functions reject explicit type arguments");
  auto uninferred=check("fn make<T>() -> T:\n    return 1\nfn main():\n    make()\n");
  require(contains(uninferred.errors,"cannot infer generic type parameter"),"uninferred generic parameters are diagnosed");
  std::cout<<"AETHER semantic tests: OK\n";return 0;
