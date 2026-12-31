@@ -1,127 +1,73 @@
 package com.aether.studio
-
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
-import android.webkit.WebChromeClient
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
-import android.widget.Toast
+import android.widget.*
+import java.io.File
 
 class MainActivity : Activity() {
-    private lateinit var webView: WebView
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(8, 13, 22))
-        }
-        val toolbar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(10, 8, 10, 8)
-            setBackgroundColor(Color.rgb(13, 21, 33))
-        }
-        val brand = TextView(this).apply {
-            text = "AETHER"
-            textSize = 17f
-            setTextColor(Color.rgb(131, 228, 223))
-            setPadding(8, 8, 12, 8)
-        }
-        val studioButton = Button(this).apply {
-            text = "Studio"
-            setOnClickListener { webView.loadUrl(STUDIO_URL) }
-        }
-        val termuxButton = Button(this).apply {
-            text = "Termux"
-            setOnClickListener { openTermuxShell() }
-        }
-        toolbar.addView(brand)
-        toolbar.addView(studioButton)
-        toolbar.addView(termuxButton)
-
-        webView = WebView(this).apply {
-            setBackgroundColor(Color.rgb(8, 13, 22))
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
-        }
-
-        root.addView(toolbar, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
-        root.addView(webView, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-        setContentView(root)
-        if (savedInstanceState == null) webView.loadUrl(STUDIO_URL)
-    }
-
-    private fun openTermuxShell() {
-        val intent = Intent("com.termux.RUN_COMMAND").apply {
-            setClassName("com.termux", "com.termux.app.RunCommandService")
-            putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
-            putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf(
-                "-lc",
-                "cd \"\$HOME/AETHER\" 2>/dev/null || cd \"\$HOME\"; exec bash"
-            ))
-            putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
-            putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", "AETHER interactive shell")
-        }
-        try {
-            startService(intent)
-            Toast.makeText(this, "Opening an interactive Termux session", Toast.LENGTH_SHORT).show()
-        } catch (_: ActivityNotFoundException) {
-            showTermuxInstallHint()
-        } catch (_: SecurityException) {
-            Toast.makeText(
-                this,
-                "Enable allow-external-apps=true in Termux and grant RUN_COMMAND permission.",
-                Toast.LENGTH_LONG
-            ).show()
-        } catch (_: Exception) {
-            showTermuxInstallHint()
-        }
-    }
-
-    private fun showTermuxInstallHint() {
-        Toast.makeText(
-            this,
-            "Install Termux, open it once, then enable allow-external-apps=true.",
-            Toast.LENGTH_LONG
-        ).show()
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(TERMUX_URL)))
-        } catch (_: Exception) {
-            // The install hint remains visible if no browser can handle the link.
-        }
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        webView.saveState(outState)
-        super.onSaveInstanceState(outState)
-    }
-
-    override fun onDestroy() {
-        webView.destroy()
-        super.onDestroy()
-    }
-
-    companion object {
-        private const val STUDIO_URL = "https://worldnewsportal.github.io/AETHER/"
-        private const val TERMUX_URL = "https://f-droid.org/packages/com.termux/"
-    }
+ private lateinit var editor: EditText
+ private lateinit var output: TextView
+ private lateinit var status: TextView
+ private val sourceFile by lazy { File(filesDir,"main.ae") }
+ external fun nativeProcess(source:String,command:String):String
+ override fun onCreate(savedInstanceState:Bundle?) {
+  super.onCreate(savedInstanceState);System.loadLibrary("aether_android");buildNativeStudio()
+  editor.setText(if(sourceFile.exists())sourceFile.readText() else STARTER)
+  status.text="NATIVE COMPILER READY · ANDROID"
+  output.text="AETHER native compiler loaded. Choose Check, Lexer, AST or AIR."
+ }
+ private fun buildNativeStudio() {
+  val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setBackgroundColor(Color.rgb(8,13,22));setPadding(12,10,12,10) }
+  val header=TextView(this).apply { text="AETHER  /  NATIVE STUDIO";textSize=18f;typeface=Typeface.DEFAULT_BOLD;setTextColor(Color.rgb(131,228,223));setPadding(4,8,4,12) }
+  status=TextView(this).apply { textSize=10f;setTextColor(Color.rgb(128,151,171));setPadding(4,0,4,10) }
+  val actions=HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled=false }
+  val buttons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL }
+  addAction(buttons,"Check"){compile("check")};addAction(buttons,"Lexer"){compile("lex")};addAction(buttons,"AST"){compile("parse")};addAction(buttons,"AIR"){compile("ir")};addAction(buttons,"Save"){saveSource()};addAction(buttons,"Termux"){openTermux()}
+  actions.addView(buttons)
+  editor=EditText(this).apply { gravity=Gravity.TOP or Gravity.START;textSize=13f;typeface=Typeface.MONOSPACE;setTextColor(Color.rgb(220,231,242));setHintTextColor(Color.rgb(104,122,142));hint="Write AETHER source code…";setPadding(12,12,12,12);setBackgroundColor(Color.rgb(13,21,31));minLines=12;isVerticalScrollBarEnabled=true;setHorizontallyScrolling(true) }
+  val editScroll=ScrollView(this).apply { isFillViewport=true;addView(editor,ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT)) }
+  val label=TextView(this).apply { text="COMPILER OUTPUT";textSize=10f;typeface=Typeface.DEFAULT_BOLD;setTextColor(Color.rgb(131,228,223));setPadding(4,12,4,6) }
+  output=TextView(this).apply { textSize=11f;typeface=Typeface.MONOSPACE;setTextColor(Color.rgb(190,211,220));setPadding(10,10,10,10);setBackgroundColor(Color.rgb(5,10,16));textIsSelectable=true }
+  val outScroll=ScrollView(this).apply { addView(output,ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT)) }
+  root.addView(header);root.addView(status);root.addView(actions,LinearLayout.LayoutParams(-1,-2))
+  root.addView(editScroll,LinearLayout.LayoutParams(-1,0,1.4f));root.addView(label);root.addView(outScroll,LinearLayout.LayoutParams(-1,0,0.8f));setContentView(root)
+ }
+ private fun addAction(parent:LinearLayout,label:String,action:()->Unit) {
+  val b=Button(this).apply { text=label;textSize=10f;setOnClickListener{action()} }
+  parent.addView(b,LinearLayout.LayoutParams(-2,-2))
+ }
+ private fun compile(command:String) {
+  try { output.text=nativeProcess(editor.text.toString(),command);status.text="NATIVE AETHER · "+command.uppercase()+" COMPLETE" }
+  catch(error:Exception) { output.text="Compiler error: "+error.message;status.text="COMPILER ERROR" }
+ }
+ private fun saveSource() {
+  try { sourceFile.writeText(editor.text.toString());status.text="SAVED LOCALLY · main.ae";Toast.makeText(this,"Saved main.ae",Toast.LENGTH_SHORT).show() }
+  catch(error:Exception) { Toast.makeText(this,"Save failed: "+error.message,Toast.LENGTH_LONG).show() }
+ }
+ private fun openTermux() {
+  val intent=Intent("com.termux.RUN_COMMAND").apply {
+   setClassName("com.termux","com.termux.app.RunCommandService")
+   putExtra("com.termux.RUN_COMMAND_PATH","/data/data/com.termux/files/usr/bin/bash")
+   putExtra("com.termux.RUN_COMMAND_ARGUMENTS",arrayOf("-lc","cd \"\$HOME/AETHER\" 2>/dev/null || cd \"\$HOME\"; exec bash"))
+   putExtra("com.termux.RUN_COMMAND_WORKDIR","/data/data/com.termux/files/home")
+   putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL","AETHER interactive shell")
+  }
+  try { startService(intent);Toast.makeText(this,"Termux session requested",Toast.LENGTH_SHORT).show() }
+  catch(_:ActivityNotFoundException) { termuxHelp() }
+  catch(_:SecurityException) { Toast.makeText(this,"Enable allow-external-apps=true in Termux and grant RUN_COMMAND permission.",Toast.LENGTH_LONG).show() }
+  catch(_:Exception) { termuxHelp() }
+ }
+ private fun termuxHelp() {
+  Toast.makeText(this,"Install and open Termux, then enable allow-external-apps=true.",Toast.LENGTH_LONG).show()
+  try { startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://f-droid.org/packages/com.termux/"))) } catch(_:Exception) {}
+ }
+ companion object {
+  private const val STARTER="# AETHER native Android Studio\nfn main():\n    let greeting = \"Hello from AETHER\"\n    let answer = 42\n    if answer >= 40:\n        print(greeting)\n"
+ }
 }

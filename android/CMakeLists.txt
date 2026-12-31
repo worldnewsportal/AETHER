@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(aether_android LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+add_library(aether_android SHARED app/src/main/cpp/aether_jni.cpp ../src/lexer.cpp ../src/parser.cpp ../src/semantic.cpp ../src/ir.cpp)
+target_include_directories(aether_android PRIVATE ../src)
+target_compile_options(aether_android PRIVATE -Wall -Wextra -Wpedantic)
