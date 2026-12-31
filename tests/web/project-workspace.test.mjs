@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addProjectFile, createProject, deleteProjectPath, normalizeProjectPath, parseProjectDocument, projectDirectories, renameProjectPath, serializeProject, updateProjectFile, validateProject } from "../web/project-workspace.mjs";
+import { addProjectFile, createProject, deleteProjectPath, normalizeProjectPath, parseProjectDocument, projectDirectories, renameProjectPath, serializeProject, updateProjectFile, validateProject } from "../../web/project-workspace.mjs";
 
 test("project creation and schema validation", () => { const p=createProject("Demo",{"src/main.ae":"fn main():"}); assert.equal(p.activeFile,"src/main.ae"); assert.equal(validateProject(p).files["src/main.ae"],"fn main():"); });
 test("rejects unsafe path forms", () => { for (const p of ["../secret.ae","/root.ae","src//main.ae","src/./main.ae","C:/main.ae","src\\main.ae"]) assert.throws(()=>normalizeProjectPath(p)); });
