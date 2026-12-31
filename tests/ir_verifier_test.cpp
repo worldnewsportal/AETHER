@@ -48,4 +48,40 @@ int main() {
         "module @aether", "func.begin @first", "func.end @second"
     });
     assert(!mismatched_function.empty());
+
+    const std::vector<std::string> typed_valid{
+        "module @aether",
+        "%t0 = const.i64 9",
+        "%t1 = const.i64 4",
+        "%t2 = sub.i64 %t0, %t1",
+        "%t3 = cmp.gt.i64 %t2, %t1",
+        "%t4 = not.bool %t3",
+        "Ldone:",
+        "br_if %t4, Ldone, Ldone"
+    };
+    assert(aether::verify_typed_ir(typed_valid).empty());
+
+    const auto mixed_arithmetic = aether::verify_typed_ir({
+        "module @aether",
+        "%t0 = const.i64 1",
+        "%t1 = const.f64 2.0",
+        "%t2 = add.i64 %t0, %t1"
+    });
+    assert(!mixed_arithmetic.empty());
+
+    const auto non_boolean_branch = aether::verify_typed_ir({
+        "module @aether",
+        "%t0 = const.i64 1",
+        "Lyes:",
+        "Lno:",
+        "br_if %t0, Lyes, Lno"
+    });
+    assert(!non_boolean_branch.empty());
+
+    const auto untyped_arithmetic = aether::verify_typed_ir({
+        "module @aether",
+        "%t0 = const.i64 1",
+        "%t1 = add %t0, %t0"
+    });
+    assert(!untyped_arithmetic.empty());
 }
