@@ -1,6 +1,7 @@
 #pragma once
 #include "ast.hpp"
 #include <string>
+#include <utility>
 #include <unordered_map>
 #include <vector>
 
@@ -11,6 +12,10 @@ public:
     SemanticResult analyze(const Node& module);
 private:
     struct Symbol { std::string type; bool mutable_binding{false}; };
+    struct TypeConstructorInfo {
+        std::vector<std::string> generic_parameters;
+        std::vector<std::pair<std::string, std::string>> fields;
+    };
     struct FunctionInfo {
         std::vector<std::string> generic_parameters;
         std::vector<std::string> parameters;
@@ -18,7 +23,7 @@ private:
     };
     std::vector<std::unordered_map<std::string, Symbol>> scopes_;
     std::unordered_map<std::string, FunctionInfo> functions_;
-    std::unordered_map<std::string, std::size_t> type_constructors_;
+    std::unordered_map<std::string, TypeConstructorInfo> type_constructors_;
     std::vector<std::string> errors_;
     std::string current_return_{"void"};
     bool inside_function_{false};
