@@ -1,14 +1,24 @@
 struct Box<T>:
     value: T
 
+trait Numeric:
+    pass
+
+impl Numeric for i64:
+    pass
+
 fn identity<T>(value: T) -> T:
     return value
 
 fn accept(box: Box<i64>):
     return
 
+fn numeric_identity<T: Numeric>(value: T) -> T:
+    return value
+
 fn main():
     let number: i64 = identity<i64>(42)
+    let numeric: i64 = numeric_identity(7)
     let label: string = identity("AETHER")
     let box: Box<i64> = Box(42)
     let stored: i64 = box.value
