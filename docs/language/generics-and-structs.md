@@ -38,6 +38,25 @@ The current checker verifies:
 
 Nested type patterns are structurally unified. For example, a parameter of type `Box<T>` is matched against an argument type such as `Box<i64>` when `Box` has been declared.
 
+## Marker traits and generic bounds
+
+The current front end supports marker traits with explicit implementations and generic bounds:
+
+```ae
+trait Numeric:
+    pass
+
+impl Numeric for i64:
+    pass
+
+fn identity<T: Numeric>(value: T) -> T:
+    return value
+```
+
+Multiple bounds can be written with `+`, for example `T: Numeric + Copy`. Calls are checked against the inferred or explicit type argument. A generic function may forward a type parameter to another bounded generic function when its own bound proves the required trait. Duplicate implementations and unknown trait names are diagnosed.
+
+This is only a marker-trait subset: traits do not yet declare callable methods, implementations do not provide method bodies or associated types, and there is no blanket implementation or coherence system. A trait implementation currently records an exact trait/type pair; it does not generate runtime dispatch.
+
 ## Generic structs
 
 A struct can declare type parameters and typed fields:
@@ -76,7 +95,7 @@ The semantic checker currently recognizes `i64`, `f64`, `bool`, `string`, and `v
 The following are **not implemented** yet:
 
 - Methods, enums, named/default field initializers, and generic methods.
-- Trait declarations, trait bounds, associated types, and coherence/orphan rules.
+- Trait methods, associated types, blanket implementations, coherence/orphan rules, and trait-object/dynamic dispatch.
 - Type aliases, higher-kinded types, const generics, variance, and lifetime parameters.
 - Full type checking for every AST context and all conversion/coercion rules.
 - Generic monomorphization or dictionary-based runtime dispatch.
