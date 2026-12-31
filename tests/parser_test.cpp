@@ -36,6 +36,10 @@ int main(){
     require(member_access.errors.empty(),"member access parses");
     const auto& member=*member_access.module->children[0]->children[0]->children[0]->children[0];
     require(member.kind==aether::NodeKind::MemberExpr&&member.value=="value","member access is represented in AST");
+    auto traits=parse_source("trait Numeric:\n    pass\nimpl Numeric for i64:\n    pass\nfn identity<T: Numeric + Copy>(value: T) -> T:\n    return value\n");
+    require(traits.errors.empty(),"trait declarations, impl blocks and generic bounds parse");
+    const auto& bounded=*traits.module->children[2];
+    require(bounded.children[0]->value=="T:Numeric+Copy","multiple generic trait bounds are retained");
     auto malformed=parse_source("fn broken<T(value: T):\n    return value\n");
     require(!malformed.errors.empty(),"malformed generic parameter list is diagnosed");
     std::cout<<"AETHER parser tests: OK\n";return 0;
