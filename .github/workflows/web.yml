@@ -28,6 +28,11 @@ jobs:
         with:
           enablement: true
 
+      - name: Validate browser JavaScript modules
+        run: |
+          node --check web/app.js
+          node --check web/aether-language.js
+
       - name: Install Emscripten
         uses: mymindstorm/setup-emsdk@v14
         with:
