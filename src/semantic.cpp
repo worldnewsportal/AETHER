@@ -8,6 +8,7 @@ namespace {
 std::string annotation(const std::string& value) { const auto p=value.find(':');return p==std::string::npos?std::string{}:value.substr(p+1); }
 std::string function_result(const std::string& value) { const auto p=value.find("->");return p==std::string::npos?"void":value.substr(p+2); }
 std::string function_name(const std::string& value) { return value.substr(0,value.find("->")); }
+std::string trim_type(std::string value);
 std::string generic_parameter_name(const std::string& value) {
     return value.substr(0,value.find(':'));
 }
@@ -278,7 +279,7 @@ void SemanticAnalyzer::statement(const Node& n){
         const auto old_return=current_return_;const auto old_substitutions=current_substitutions_;const auto old_constraints=current_generic_constraints_;current_return_=function_result(n.value);current_substitutions_.clear();current_generic_constraints_.clear();const bool was_inside=inside_function_;inside_function_=true;push_scope();
         for(const auto& c:n.children)if(c->kind==NodeKind::TypeParameter){
             const auto parameter=generic_parameter_name(c->value);
-            if(current_substitutions_.contains(parameter))error(*c,"duplicate generic type parameter '"+parameter+"");
+            if(current_substitutions_.contains(parameter))error(*c,"duplicate generic type parameter '"+parameter+"'");
             else{
                 current_substitutions_[parameter]=parameter;
                 current_generic_constraints_[parameter]=generic_parameter_traits(c->value);
