@@ -1,199 +1,637 @@
 package com.aether.studio
+
 import android.app.Activity
-import android.content.ActivityNotFoundException
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import android.text.Editable
+import android.text.InputType
+import android.text.Spannable
+import android.text.Spanned
+import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.ViewGroup
-import android.widget.*
+import android.widget.EditText
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
 import java.io.File
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
- private lateinit var editor: EditText
- private lateinit var output: TextView
- private lateinit var status: TextView
- private val projectDirectory by lazy { File(filesDir,"AETHER/projects/default").apply { mkdirs() } }
- private lateinit var activeSourceFile: File
- private var nativeAvailable=false
- external fun nativeProcess(source:String,command:String):String
- override fun onCreate(savedInstanceState:Bundle?) {
-  super.onCreate(savedInstanceState)
-  buildNativeStudio()
-  try {
-   System.loadLibrary("aether_android")
-   nativeAvailable=true
-   status.text="NATIVE COMPILER LOADED · ANDROID"
-   output.text="Compiler library loaded. Choose Check, Lexer, AST or AIR."
-  } catch(error:LinkageError) {
-   nativeAvailable=false
-   status.text="COMPILER LIBRARY UNAVAILABLE"
-   output.text="AETHER could not load its native compiler library.\\n\\n"+error.javaClass.simpleName+": "+(error.message ?: "No details")+
-    "\\n\\nThis diagnostic is saved in the app screen so the application can still open."
-  }
-  try {
-   activeSourceFile=File(projectDirectory,"main.ae")
-   if(!activeSourceFile.exists()) activeSourceFile.writeText(STARTER)
-   editor.setText(activeSourceFile.readText())
-  } catch(error:Exception) {
-   status.text="PROJECT INITIALIZATION FAILED"
-   output.text="Could not create or read the default project.\\n"+error.javaClass.simpleName+": "+(error.message ?: "No details")
-  }
- }
- private fun buildNativeStudio() {
-  val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setBackgroundColor(Color.rgb(8,13,22));setPadding(12,10,12,10) }
-  val header=TextView(this).apply { text="AETHER  /  NATIVE STUDIO";textSize=18f;typeface=Typeface.DEFAULT_BOLD;setTextColor(Color.rgb(131,228,223));setPadding(4,8,4,12) }
-  status=TextView(this).apply { textSize=10f;setTextColor(Color.rgb(128,151,171));setPadding(4,0,4,10) }
-  val actions=HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled=false }
-  val buttons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL }
-  addAction(buttons,"Check"){compile("check")};addAction(buttons,"Lexer"){compile("lex")};addAction(buttons,"AST"){compile("parse")};addAction(buttons,"AIR"){compile("ir")};addAction(buttons,"Files"){chooseFile()};addAction(buttons,"New"){createFile()};addAction(buttons,"Save"){saveSource()};addAction(buttons,"Updates"){checkForUpdates()};addAction(buttons,"Termux"){openTermux()}
-  actions.addView(buttons)
-  editor=EditText(this).apply { gravity=Gravity.TOP or Gravity.START;textSize=13f;typeface=Typeface.MONOSPACE;setTextColor(Color.rgb(220,231,242));setHintTextColor(Color.rgb(104,122,142));hint="Write AETHER source code…";setPadding(12,12,12,12);setBackgroundColor(Color.rgb(13,21,31));minLines=12;isVerticalScrollBarEnabled=true;setHorizontallyScrolling(true) }
-  val editScroll=ScrollView(this).apply { isFillViewport=true;addView(editor,ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT)) }
-  val label=TextView(this).apply { text="COMPILER OUTPUT";textSize=10f;typeface=Typeface.DEFAULT_BOLD;setTextColor(Color.rgb(131,228,223));setPadding(4,12,4,6) }
-  output=TextView(this).apply { textSize=11f;typeface=Typeface.MONOSPACE;setTextColor(Color.rgb(190,211,220));setPadding(10,10,10,10);setBackgroundColor(Color.rgb(5,10,16));textIsSelectable=true }
-  val outScroll=ScrollView(this).apply { addView(output,ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT)) }
-  root.addView(header);root.addView(status);root.addView(actions,LinearLayout.LayoutParams(-1,-2))
-  root.addView(editScroll,LinearLayout.LayoutParams(-1,0,1.4f));root.addView(label);root.addView(outScroll,LinearLayout.LayoutParams(-1,0,0.8f));setContentView(root)
- }
- private fun addAction(parent:LinearLayout,label:String,action:()->Unit) {
-  val b=Button(this).apply { text=label;textSize=10f;setOnClickListener{action()} }
-  parent.addView(b,LinearLayout.LayoutParams(-2,-2))
- }
- private fun compile(command:String) {
-  if(!nativeAvailable) {
-   output.text="Compilation is unavailable because libaether_android could not be loaded.\\nRebuild and install the latest APK, then share this diagnostic with the developer."
-   status.text="NATIVE COMPILER NOT LOADED"
-   return
-  }
-  try {
-   output.text=nativeProcess(editor.text.toString(),command)
-   status.text="AETHER · "+command.uppercase()+" FINISHED"
-  } catch(error:LinkageError) {
-   output.text="Native compiler link error: "+(error.message ?: error.javaClass.simpleName)
-   status.text="NATIVE LINK ERROR"
-  } catch(error:Exception) {
-   output.text="Compiler error: "+(error.message ?: error.javaClass.simpleName)
-   status.text="COMPILER ERROR"
-  }
- }
- private fun saveSource() {
-  try { activeSourceFile.writeText(editor.text.toString());status.text="SAVED · "+activeSourceFile.name;Toast.makeText(this,"Saved "+activeSourceFile.name,Toast.LENGTH_SHORT).show() }
-  catch(error:Exception) { Toast.makeText(this,"Save failed: "+error.message,Toast.LENGTH_LONG).show() }
- }
- private fun chooseFile() {
-  val files=projectDirectory.listFiles()?.filter { it.isFile && it.extension=="ae" }?.sortedBy { it.name } ?: emptyList()
-  if(files.isEmpty()) {
-   Toast.makeText(this,"No AETHER source files in this project",Toast.LENGTH_SHORT).show()
-   return
-  }
-  val names=files.map { it.name }.toTypedArray()
-  android.app.AlertDialog.Builder(this)
-   .setTitle("Project files")
-   .setSingleChoiceItems(names,files.indexOf(activeSourceFile)) { dialog,index ->
-    try {
-     saveSource()
-     activeSourceFile=files[index]
-     editor.setText(activeSourceFile.readText())
-     status.text="OPEN · "+activeSourceFile.name
-     output.text="Opened "+activeSourceFile.name
-     dialog.dismiss()
-    } catch(error:Exception) {
-     Toast.makeText(this,"Open failed: "+error.message,Toast.LENGTH_LONG).show()
+    private lateinit var editor: EditText
+    private lateinit var gutter: TextView
+    private lateinit var gutterScroll: ScrollView
+    private lateinit var output: TextView
+    private lateinit var status: TextView
+    private lateinit var projectLabel: TextView
+
+    private val projectsRoot by lazy { File(filesDir, "AETHER/projects").apply { mkdirs() } }
+    private lateinit var currentProject: File
+    private lateinit var activeFile: File
+    private val compilerExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var nativeAvailable = false
+    private var autoIndenting = false
+    private var pendingExport = ""
+    private var searchCursor = 0
+
+    external fun nativeProcess(source: String, command: String): String
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(8, 13, 22)
+        window.navigationBarColor = Color.rgb(8, 13, 22)
+        buildEditorUi()
+
+        try {
+            System.loadLibrary("aether_android")
+            nativeAvailable = true
+            status.text = "NATIVE COMPILER READY"
+            output.text = "AETHER compiler frontend loaded. Select Check, Lexer, AST or AIR."
+        } catch (error: LinkageError) {
+            nativeAvailable = false
+            status.text = "COMPILER LIBRARY UNAVAILABLE"
+            output.text = "The editor is available, but the native compiler could not load.\n" +
+                error.javaClass.simpleName + ": " + (error.message ?: "No details")
+        }
+
+        try {
+            val defaultProject = File(projectsRoot, "default")
+            defaultProject.mkdirs()
+            openProject(defaultProject, saveCurrent = false)
+        } catch (error: Exception) {
+            status.text = "PROJECT INITIALIZATION ERROR"
+            output.text = error.javaClass.simpleName + ": " + (error.message ?: "No details")
+        }
+
+        val previousCrash = File(filesDir, "last-crash.txt")
+        if (previousCrash.exists()) {
+            output.text = "A previous unexpected app crash was recorded.\nOpen Diagnostics to inspect it.\n\n" + previousCrash.readText().take(5000)
+        }
     }
-   }
-   .setNegativeButton("Close",null)
-   .show()
- }
- private fun createFile() {
-  val field=EditText(this).apply { hint="example.ae"; setSingleLine(true) }
-  android.app.AlertDialog.Builder(this)
-   .setTitle("New AETHER source file")
-   .setView(field)
-   .setNegativeButton("Cancel",null)
-   .setPositiveButton("Create") { _,_ ->
-    val raw=field.text.toString().trim()
-    val name=if(raw.endsWith(".ae")) raw else "$raw.ae"
-    if(!name.matches(Regex("[A-Za-z0-9_.-]+")) || name=="." || name=="..") {
-     Toast.makeText(this,"Use a simple file name with letters, numbers, . _ or -",Toast.LENGTH_LONG).show()
-     return@setPositiveButton
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun buildEditorUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(8, 13, 22))
+            setPadding(dp(10), dp(8), dp(10), dp(6))
+        }
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(TextView(this).apply {
+            text = "AETHER"
+            textSize = 21f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(98, 216, 208))
+        })
+        top.addView(TextView(this).apply {
+            text = "  NATIVE CODE STUDIO"
+            textSize = 9f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(130, 151, 171))
+        })
+        root.addView(top)
+
+        projectLabel = TextView(this).apply {
+            text = "PROJECT / default"
+            textSize = 11f
+            setTextColor(Color.rgb(171, 194, 207))
+            setPadding(dp(2), dp(7), dp(2), dp(7))
+            setOnClickListener { chooseProject() }
+        }
+        root.addView(projectLabel)
+
+        val toolbarScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tool(toolbar, "Project") { chooseProject() }
+        tool(toolbar, "Files") { chooseFile() }
+        tool(toolbar, "New") { createFile() }
+        tool(toolbar, "Save") { saveSource() }
+        tool(toolbar, "Find") { showFindDialog() }
+        tool(toolbar, "Replace") { showReplaceDialog() }
+        tool(toolbar, "Import") { importSource() }
+        tool(toolbar, "Export") { exportSource() }
+        tool(toolbar, "Logs") { showDiagnostics() }
+        tool(toolbar, "Releases") { openReleases() }
+        toolbarScroll.addView(toolbar)
+        root.addView(toolbarScroll)
+
+        val editorPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.rgb(12, 19, 29))
+        }
+        gutter = TextView(this).apply {
+            text = "1"
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.rgb(86, 112, 132))
+            gravity = Gravity.TOP or Gravity.END
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+            setBackgroundColor(Color.rgb(10, 16, 25))
+        }
+        gutterScroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            isFillViewport = true
+            addView(gutter, ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        editor = EditText(this).apply {
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            setTextColor(Color.rgb(220, 231, 242))
+            setHintTextColor(Color.rgb(100, 122, 142))
+            hint = "# Write AETHER code here"
+            gravity = Gravity.TOP or Gravity.START
+            setPadding(dp(10), dp(12), dp(10), dp(16))
+            setBackgroundColor(Color.TRANSPARENT)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            isSingleLine = false
+            minLines = 20
+            setHorizontallyScrolling(true)
+        }
+        val editorScroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(editor, ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            setOnScrollChangeListener { _, _, y, _, _ -> gutterScroll.scrollTo(0, y) }
+        }
+        editorPanel.addView(gutterScroll, LinearLayout.LayoutParams(dp(42), ViewGroup.LayoutParams.MATCH_PARENT))
+        editorPanel.addView(editorScroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        root.addView(editorPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.55f))
+
+        val editorTools = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val editorToolRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tool(editorToolRow, "Indent") { insertAtCursor("    ") }
+        tool(editorToolRow, "Comment") { toggleLineComment() }
+        tool(editorToolRow, "Select all") { editor.selectAll() }
+        tool(editorToolRow, "Clear output") { output.text = "Compiler output cleared." }
+        editorTools.addView(editorToolRow)
+        root.addView(editorTools)
+
+        root.addView(TextView(this).apply {
+            text = "COMPILER CONSOLE"
+            textSize = 9f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(98, 216, 208))
+            setPadding(dp(3), dp(8), dp(3), dp(5))
+        })
+
+        val consoleScroll = ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(5, 10, 16))
+            isFillViewport = true
+            output = TextView(this@MainActivity).apply {
+                text = "AETHER native workspace"
+                textSize = 11f
+                typeface = Typeface.MONOSPACE
+                setTextColor(Color.rgb(190, 211, 220))
+                setPadding(dp(10), dp(9), dp(10), dp(9))
+                textIsSelectable = true
+            }
+            addView(output, ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        root.addView(consoleScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.55f))
+
+        val compilerBar = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val compilerButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tool(compilerButtons, "Check") { runCompiler("check") }
+        tool(compilerButtons, "Lexer") { runCompiler("lex") }
+        tool(compilerButtons, "AST") { runCompiler("parse") }
+        tool(compilerButtons, "AIR") { runCompiler("ir") }
+        compilerBar.addView(compilerButtons)
+        root.addView(compilerBar)
+
+        status = TextView(this).apply {
+            text = "STARTING"
+            textSize = 9f
+            setTextColor(Color.rgb(128, 151, 171))
+            setPadding(dp(3), dp(5), dp(3), dp(2))
+        }
+        root.addView(status)
+        setContentView(root)
+
+        editor.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                updateLineNumbers()
+                if (!autoIndenting && count == 1 && s != null && start < s.length && s[start] == '\n') {
+                    val lineStart = s.substring(0, start).lastIndexOf('\n') + 1
+                    val previousLine = s.substring(lineStart, start)
+                    val indent = previousLine.takeWhile { it == ' ' || it == '\t' }
+                    val extra = if (previousLine.trimEnd().endsWith(":")) "    " else ""
+                    val insertion = indent + extra
+                    if (insertion.isNotEmpty()) {
+                        autoIndenting = true
+                        editor.post {
+                            val position = (start + 1).coerceAtMost(editor.length())
+                            editor.text.insert(position, insertion)
+                            editor.setSelection((position + insertion.length).coerceAtMost(editor.length()))
+                            autoIndenting = false
+                        }
+                    }
+                }
+            }
+
+            override fun afterTextChanged(s: Editable?) {
+                highlightSyntax()
+                if (::activeFile.isInitialized) status.text = "EDITING · " + activeFile.name + " • UNSAVED CHANGES"
+            }
+        })
+
+        editor.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_TAB && event.action == KeyEvent.ACTION_DOWN) {
+                insertAtCursor("    ")
+                true
+            } else false
+        }
     }
-    val target=File(projectDirectory,name)
-    if(target.exists()) {
-     Toast.makeText(this,"That file already exists",Toast.LENGTH_SHORT).show()
-     return@setPositiveButton
+
+    private fun tool(parent: LinearLayout, label: String, action: () -> Unit) {
+        val button = TextView(this).apply {
+            text = label
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(211, 231, 239))
+            setPadding(dp(11), dp(9), dp(11), dp(9))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(19, 34, 47))
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), Color.rgb(35, 61, 75))
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38))
+        params.setMargins(dp(2), dp(3), dp(2), dp(3))
+        parent.addView(button, params)
     }
-    try {
-     saveSource()
-     target.writeText("")
-     activeSourceFile=target
-     editor.setText("")
-     status.text="NEW FILE · "+name
-     output.text="Created "+name
-    } catch(error:Exception) {
-     Toast.makeText(this,"Create failed: "+error.message,Toast.LENGTH_LONG).show()
+
+    private fun updateLineNumbers() {
+        if (!::gutter.isInitialized || !::editor.isInitialized) return
+        val count = editor.text.count { it == '\n' } + 1
+        gutter.text = (1..count).joinToString("\n")
     }
-   }
-   .show()
- }
- private fun checkForUpdates() {
-  status.text="CHECKING GITHUB RELEASES…"
-  Thread {
-   var connection:HttpURLConnection?=null
-   try {
-    connection=(URL("https://api.github.com/repos/worldnewsportal/AETHER/releases/latest").openConnection() as HttpURLConnection).apply {
-     requestMethod="GET"; connectTimeout=10000; readTimeout=10000
-     setRequestProperty("Accept","application/vnd.github+json")
-     setRequestProperty("X-GitHub-Api-Version","2022-11-28")
+
+    private fun highlightSyntax() {
+        if (!::editor.isInitialized) return
+        val text = editor.text as? Spannable ?: return
+        text.getSpans(0, text.length, ForegroundColorSpan::class.java).forEach { text.removeSpan(it) }
+
+        fun paint(regex: Regex, color: Int) {
+            regex.findAll(text).forEach { match ->
+                if (match.range.first <= match.range.last && match.range.last < text.length) {
+                    text.setSpan(
+                        ForegroundColorSpan(color),
+                        match.range.first,
+                        match.range.last + 1,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                }
+            }
+        }
+
+        paint(Regex("\"([^\"\\\\]|\\\\.)*\"|'([^'\\\\]|\\\\.)*'"), Color.rgb(190, 220, 150))
+        paint(Regex("\\b(fn|let|var|mut|if|else|while|for|in|return|struct|enum|trait|impl|pub|use|match|true|false|as|break|continue)\\b"), Color.rgb(105, 178, 255))
+        paint(Regex("\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|void)\\b"), Color.rgb(196, 151, 255))
+        paint(Regex("\\b[0-9]+(\\.[0-9]+)?\\b"), Color.rgb(235, 181, 112))
+        paint(Regex("//[^\\n]*|#[^\\n]*"), Color.rgb(105, 130, 145))
     }
-    if(connection.responseCode !in 200..299) throw IllegalStateException("No published release found (HTTP "+connection.responseCode+")")
-    val release=JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-    val tag=release.optString("tag_name","")
-    val page=release.optString("html_url","https://github.com/worldnewsportal/AETHER/releases")
-    val installed=packageManager.getPackageInfo(packageName,0).versionName ?: "unknown"
-    Handler(Looper.getMainLooper()).post {
-     status.text="GITHUB RELEASE · "+tag
-     if(tag.isBlank() || tag=="v"+installed || tag==installed) {
-      Toast.makeText(this,"AETHER Studio is up to date ("+installed+")",Toast.LENGTH_LONG).show()
-     } else {
-      android.app.AlertDialog.Builder(this).setTitle("AETHER update available")
-       .setMessage("Installed: "+installed+"\\nLatest repository release: "+tag+"\\n\\nThe release contains the IDE and compiler built from the AETHER repository.")
-       .setNegativeButton("Later",null)
-       .setPositiveButton("View update") { _,_ -> startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(page))) }.show()
-     }
+
+    private fun insertAtCursor(value: String) {
+        val start = editor.selectionStart.coerceAtLeast(0)
+        val end = editor.selectionEnd.coerceAtLeast(start)
+        editor.text.replace(start, end, value)
+        editor.setSelection(start + value.length)
+        editor.requestFocus()
     }
-   } catch(error:Exception) {
-    Handler(Looper.getMainLooper()).post {
-     status.text="UPDATE CHECK FAILED"
-     Toast.makeText(this,"Could not check GitHub: "+(error.message ?: "network error"),Toast.LENGTH_LONG).show()
+
+    private fun toggleLineComment() {
+        val start = editor.selectionStart.coerceAtLeast(0)
+        val lineStart = editor.text.substring(0, start).lastIndexOf('\n') + 1
+        if (editor.text.substring(lineStart).startsWith("#")) editor.text.delete(lineStart, lineStart + 1)
+        else editor.text.insert(lineStart, "# ")
     }
-   } finally { connection?.disconnect() }
-  }.start()
- }
- private fun openTermux() {
-  val intent=Intent("com.termux.RUN_COMMAND").apply {
-   setClassName("com.termux","com.termux.app.RunCommandService")
-   putExtra("com.termux.RUN_COMMAND_PATH","/data/data/com.termux/files/usr/bin/bash")
-   putExtra("com.termux.RUN_COMMAND_ARGUMENTS",arrayOf("-lc","cd \"\$HOME/AETHER\" 2>/dev/null || cd \"\$HOME\"; exec bash"))
-   putExtra("com.termux.RUN_COMMAND_WORKDIR","/data/data/com.termux/files/home")
-   putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL","AETHER interactive shell")
-  }
-  try { startService(intent);Toast.makeText(this,"Termux session requested",Toast.LENGTH_SHORT).show() }
-  catch(_:ActivityNotFoundException) { termuxHelp() }
-  catch(_:SecurityException) { Toast.makeText(this,"Enable allow-external-apps=true in Termux and grant RUN_COMMAND permission.",Toast.LENGTH_LONG).show() }
-  catch(_:Exception) { termuxHelp() }
- }
- private fun termuxHelp() {
-  Toast.makeText(this,"Install and open Termux, then enable allow-external-apps=true.",Toast.LENGTH_LONG).show()
-  try { startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://f-droid.org/packages/com.termux/"))) } catch(_:Exception) {}
- }
- companion object {
-  private const val STARTER="# AETHER native Android Studio\nfn main():\n    let greeting = \"Hello from AETHER\"\n    let answer = 42\n    if answer >= 40:\n        print(greeting)\n"
- }
+
+    private fun projectFiles(): List<File> =
+        currentProject.walkTopDown().filter { it.isFile && it.extension == "ae" }
+            .sortedBy { it.relativeTo(currentProject).path }.toList()
+
+    private fun openProject(project: File, saveCurrent: Boolean = true) {
+        if (saveCurrent && ::activeFile.isInitialized) saveSource()
+        currentProject = project
+        currentProject.mkdirs()
+        val files = projectFiles()
+        activeFile = files.firstOrNull() ?: File(currentProject, "main.ae").also {
+            if (!it.exists()) it.writeText(STARTER)
+        }
+        editor.setText(activeFile.readText())
+        editor.setSelection(0)
+        projectLabel.text = "PROJECT / " + currentProject.name
+        status.text = "OPEN · " + activeFile.relativeTo(currentProject).path
+        updateLineNumbers()
+        editor.post { highlightSyntax() }
+    }
+
+    private fun chooseProject() {
+        val projects = projectsRoot.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name } ?: emptyList()
+        val names = (projects.map { it.name } + "＋ New project").toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("AETHER projects")
+            .setItems(names) { _, index ->
+                if (index == projects.size) createProject() else openProject(projects[index])
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun createProject() {
+        val input = EditText(this).apply { hint = "Project name"; setSingleLine(true) }
+        AlertDialog.Builder(this)
+            .setTitle("Create project")
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create") { _, _ ->
+                val name = input.text.toString().trim()
+                if (!name.matches(Regex("[A-Za-z0-9_-]{1,40}"))) {
+                    toast("Use 1–40 letters, numbers, _ or -")
+                    return@setPositiveButton
+                }
+                val target = File(projectsRoot, name)
+                if (target.exists()) {
+                    toast("Project already exists")
+                    return@setPositiveButton
+                }
+                saveSource()
+                target.mkdirs()
+                openProject(target, saveCurrent = false)
+            }
+            .show()
+    }
+
+    private fun chooseFile() {
+        val files = projectFiles()
+        if (files.isEmpty()) {
+            toast("No .ae files in this project")
+            return
+        }
+        val names = files.map { it.relativeTo(currentProject).path }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Project files")
+            .setItems(names) { _, index ->
+                saveSource()
+                activeFile = files[index]
+                editor.setText(activeFile.readText())
+                editor.setSelection(0)
+                status.text = "OPEN · " + names[index]
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun createFile() {
+        val input = EditText(this).apply { hint = "module.ae"; setSingleLine(true) }
+        AlertDialog.Builder(this)
+            .setTitle("New source file")
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create") { _, _ ->
+                var name = input.text.toString().trim()
+                if (name.isBlank()) {
+                    toast("Enter a file name")
+                    return@setPositiveButton
+                }
+                if (!name.endsWith(".ae")) name += ".ae"
+                if (!name.matches(Regex("[A-Za-z0-9_.-]+")) || name == "." || name == "..") {
+                    toast("Invalid file name")
+                    return@setPositiveButton
+                }
+                val file = File(currentProject, name)
+                if (file.exists()) {
+                    toast("File already exists")
+                    return@setPositiveButton
+                }
+                saveSource()
+                file.parentFile?.mkdirs()
+                file.writeText("")
+                activeFile = file
+                editor.setText("")
+                status.text = "NEW FILE · " + name
+            }
+            .show()
+    }
+
+    private fun saveSource() {
+        if (!::activeFile.isInitialized || !::editor.isInitialized) return
+        try {
+            activeFile.parentFile?.mkdirs()
+            activeFile.writeText(editor.text.toString())
+            status.text = "SAVED · " + activeFile.name
+        } catch (error: Exception) {
+            toast("Save failed: " + (error.message ?: error.javaClass.simpleName))
+        }
+    }
+
+    private fun showFindDialog() {
+        val input = EditText(this).apply { hint = "Find text"; setSingleLine(true) }
+        AlertDialog.Builder(this)
+            .setTitle("Find in file")
+            .setView(input)
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Find next") { _, _ ->
+                val query = input.text.toString()
+                if (query.isBlank()) return@setPositiveButton
+                val source = editor.text.toString()
+                var found = source.indexOf(query, searchCursor, ignoreCase = false)
+                if (found < 0) found = source.indexOf(query)
+                if (found >= 0) {
+                    editor.requestFocus()
+                    editor.setSelection(found, found + query.length)
+                    searchCursor = found + query.length
+                } else toast("No match found")
+            }
+            .show()
+    }
+
+    private fun showReplaceDialog() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(6), dp(18), 0)
+        }
+        val find = EditText(this).apply { hint = "Find"; setSingleLine(true) }
+        val replacement = EditText(this).apply { hint = "Replace with"; setSingleLine(true) }
+        panel.addView(find)
+        panel.addView(replacement)
+        AlertDialog.Builder(this)
+            .setTitle("Replace in current file")
+            .setView(panel)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Replace all") { _, _ ->
+                val needle = find.text.toString()
+                if (needle.isEmpty()) return@setPositiveButton
+                val source = editor.text.toString()
+                val matches = Regex(Regex.escape(needle)).findAll(source).count()
+                editor.setText(source.replace(needle, replacement.text.toString()))
+                editor.setSelection(0)
+                status.text = "REPLACED · " + matches + " matches"
+            }
+            .show()
+    }
+
+    private fun runCompiler(command: String) {
+        saveSource()
+        if (!nativeAvailable) {
+            output.text = "Native compiler unavailable. Editor and project tools remain usable."
+            status.text = "COMPILER UNAVAILABLE"
+            return
+        }
+        val source = editor.text.toString()
+        status.text = "RUNNING " + command.uppercase() + "…"
+        output.text = "AETHER compiler is processing the current buffer…"
+        compilerExecutor.execute {
+            try {
+                val result = nativeProcess(source, command)
+                mainHandler.post {
+                    output.text = result.ifBlank { "No diagnostics or output." }
+                    status.text = "AETHER · " + command.uppercase() + " COMPLETE"
+                }
+            } catch (error: Throwable) {
+                mainHandler.post {
+                    output.text = "COMPILER FAILURE\n" + error.javaClass.simpleName + ": " + (error.message ?: "No details")
+                    status.text = "COMPILER ERROR"
+                }
+            }
+        }
+    }
+
+    private fun importSource() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        try {
+            startActivityForResult(intent, REQUEST_IMPORT)
+        } catch (_: Exception) {
+            toast("No file picker is available")
+        }
+    }
+
+    private fun exportSource() {
+        pendingExport = editor.text.toString()
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TITLE, activeFile.name)
+        }
+        try {
+            startActivityForResult(intent, REQUEST_EXPORT)
+        } catch (_: Exception) {
+            toast("No file picker is available")
+        }
+    }
+
+    @Deprecated("Legacy result callback retained for Android API 24 compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK || data?.data == null) return
+        val uri = data.data!!
+        try {
+            when (requestCode) {
+                REQUEST_IMPORT -> {
+                    val content = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: throw IllegalStateException("Could not read selected file")
+                    editor.setText(content)
+                    editor.setSelection(0)
+                    status.text = "IMPORTED · UNSAVED"
+                }
+                REQUEST_EXPORT -> {
+                    contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(pendingExport) }
+                        ?: throw IllegalStateException("Could not write selected file")
+                    toast("Source exported")
+                }
+            }
+        } catch (error: Exception) {
+            toast("File operation failed: " + (error.message ?: error.javaClass.simpleName))
+        }
+    }
+
+    private fun showDiagnostics() {
+        val report = File(filesDir, "last-crash.txt")
+        if (!report.exists()) {
+            AlertDialog.Builder(this)
+                .setTitle("AETHER diagnostics")
+                .setMessage("No previous fatal crash was recorded.\nAndroid: " + android.os.Build.VERSION.RELEASE +
+                    "\nDevice: " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
+                    "\nNative compiler loaded: " + nativeAvailable)
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val scroll = ScrollView(this)
+        val text = TextView(this).apply {
+            setTextColor(Color.rgb(220, 231, 242))
+            typeface = Typeface.MONOSPACE
+            textSize = 10f
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            text = report.readText()
+        }
+        scroll.addView(text)
+        AlertDialog.Builder(this)
+            .setTitle("Last crash report")
+            .setView(scroll)
+            .setNeutralButton("Share") { _, _ ->
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, report.readText())
+                }
+                startActivity(Intent.createChooser(send, "Share AETHER crash report"))
+            }
+            .setNegativeButton("Clear") { _, _ ->
+                report.delete()
+                toast("Crash report cleared")
+            }
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
+    private fun openReleases() {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/worldnewsportal/AETHER/releases")))
+        } catch (_: Exception) {
+            toast("Could not open releases page")
+        }
+    }
+
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+
+    override fun onPause() {
+        if (::editor.isInitialized && ::activeFile.isInitialized) saveSource()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        compilerExecutor.shutdown()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val REQUEST_IMPORT = 4101
+        private const val REQUEST_EXPORT = 4102
+        private const val STARTER = "# AETHER source file\nfn main():\n    let greeting = \"Hello from AETHER\"\n    let answer = 42\n    if answer >= 40:\n        print(greeting)\n"
+    }
 }

@@ -1,15 +1,69 @@
-plugins { id "com.android.application" }
+plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+}
+
+def releaseStorePath = System.getenv("AETHER_KEYSTORE_PATH")
+def releaseStorePassword = System.getenv("AETHER_KEYSTORE_PASSWORD")
+def releaseKeyAlias = System.getenv("AETHER_KEY_ALIAS")
+def releaseKeyPassword = System.getenv("AETHER_KEY_PASSWORD")
+
 android {
- namespace "com.aether.studio"
- compileSdk 35
- defaultConfig {
-  applicationId "com.aether.studio"
-  minSdk 24
-  targetSdk 28
-  versionCode 2
-  versionName "0.2.0"
-  externalNativeBuild { cmake { cppFlags "-std=c++23 -Wall -Wextra -Wpedantic" } }
- }
- externalNativeBuild { cmake { path file("../CMakeLists.txt"); version "3.22.1" } }
- compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    namespace "com.aether.studio"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.aether.studio"
+        minSdk 24
+        targetSdk 28
+        versionCode 3
+        versionName "0.3.0"
+        externalNativeBuild {
+            cmake {
+                cppFlags "-std=c++23 -Wall -Wextra -Wpedantic"
+            }
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (releaseStorePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword) {
+                storeFile file(releaseStorePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (releaseStorePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file("../CMakeLists.txt")
+            version "3.22.1"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
 }

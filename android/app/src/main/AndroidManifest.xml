@@ -3,9 +3,13 @@
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <application
+        android:name=".AetherApplication"
         android:allowBackup="false"
+        android:icon="@drawable/ic_aether_launcher"
+        android:roundIcon="@drawable/ic_aether_launcher"
         android:label="AETHER Studio"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:supportsRtl="true"
+        android:theme="@style/AetherTheme"
         android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
