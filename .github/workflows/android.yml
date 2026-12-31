@@ -37,9 +37,12 @@ jobs:
           set -euo pipefail
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          unzip -l "$APK" | grep -q 'classes.dex'
-          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libaether_android.so'
-          unzip -p "$APK" classes.dex | strings | grep -q 'com/aether/studio/MainActivity'
+          unzip -l "$APK" > /tmp/aether-apk-files.txt
+          grep -q 'classes.dex' /tmp/aether-apk-files.txt
+          grep -q 'lib/arm64-v8a/libaether_android.so' /tmp/aether-apk-files.txt
+          unzip -p "$APK" classes.dex > /tmp/aether-classes.dex
+          strings /tmp/aether-classes.dex > /tmp/aether-classes.strings
+          grep -q 'com/aether/studio/MainActivity' /tmp/aether-classes.strings
           unzip -p "$APK" AndroidManifest.xml > /tmp/aether-manifest.bin
           test -s /tmp/aether-manifest.bin
       - name: Generate APK checksum
