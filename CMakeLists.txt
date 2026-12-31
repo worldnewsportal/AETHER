@@ -41,6 +41,18 @@ set_tests_properties(semantic_rejects_unknown_name PROPERTIES WILL_FAIL TRUE)
 add_test(NAME ir_smoke COMMAND aether ir ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.ae)
 
 if(NOT EMSCRIPTEN)
+  add_executable(aether_lexer_tests
+    tests/lexer_test.cpp
+    src/lexer.cpp
+  )
+  target_include_directories(aether_lexer_tests PRIVATE src)
+  if(MSVC)
+    target_compile_options(aether_lexer_tests PRIVATE /W4 /permissive-)
+  else()
+    target_compile_options(aether_lexer_tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+  endif()
+  add_test(NAME lexer_unit COMMAND aether_lexer_tests)
+
   add_executable(aether_ir_verifier_tests
     tests/ir_verifier_test.cpp
     src/ir.cpp
