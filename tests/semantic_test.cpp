@@ -21,9 +21,9 @@ int main(){
  require(contains(mismatch.errors,"assignment type mismatch"),"assignment type mismatch is rejected");
  auto top_level_return=check("return\n");
  require(contains(top_level_return.errors,"return is only valid inside a function"),"return outside a function is rejected");
- auto generic=check("fn identity<T>(value: T) -> T:\n    return value\nfn main():\n    let number: i64 = identity(42)\n    let word: string = identity(\"aether\")\n");
+ auto generic=check("fn identity<T>(value: T) -> T:\n    let copy: T = value\n    return copy\nfn main():\n    let number: i64 = identity(42)\n    let word: string = identity(\"aether\")\n");
  require(generic.errors.empty(),"generic function infers independent type arguments at call sites");
- auto nested=check("fn unwrap<T>(value: Box<T>) -> T:\n    return 1\nfn main():\n    let item: i64 = unwrap(1)\n");
+ auto nested=check("struct Box<T>:\n    value: T\nfn unwrap<T>(value: Box<T>) -> i64:\n    return 1\nfn main():\n    let item: i64 = unwrap(1)\n");
  require(contains(nested.errors,"argument type mismatch"),"nested generic application mismatch is rejected");
  auto repeated=check("fn same<T>(a: T, b: T) -> T:\n    return a\nfn main():\n    let result = same(1, 2.0)\n");
  require(contains(repeated.errors,"argument type mismatch"),"one generic parameter cannot infer conflicting types");
@@ -40,6 +40,9 @@ int main(){
  auto wrong_struct_arity=check("struct Box<T>:\n    value: T\nfn accept(value: Box<i64, string>):\n    return\n");
  require(contains(wrong_struct_arity.errors,"expects 1 type argument(s), got 2"),"generic struct type arity is enforced");
  auto bad_field=check("struct Broken<T>:\n    value: Missing\n");
+ require(contains(bad_field.errors,"unknown type 'Missing'"),"struct field types are validated");
+ auto duplicate_field=check("struct Pair<T>:\n    value: T\n    value: T\n");
+ require(contains(duplicate_field.errors,"duplicate field 'value'"),"duplicate struct fields are rejected");
  require(contains(bad_field.errors,"unknown type 'Missing'"),"struct field types are validated");
  auto explicit_arity=check("fn pair<A, B>(a: A, b: B) -> A:\n    return a\nfn main():\n    pair<i64>(1, 2)\n");
  require(contains(explicit_arity.errors,"expects 2 explicit type arguments"),"explicit generic type argument arity is checked");
