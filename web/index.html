@@ -50,6 +50,11 @@
           <pre id="output" aria-live="polite">AETHER Studio is preparing the WebAssembly compiler…</pre>
         </div>
         <div class="ide-foot"><span><i class="tiny-green"></i><span id="bottomStatus">Initialising</span></span><span>UTF-8 <b>·</b> AETHER <b>·</b> Browser compiler</span></div>
+        <section class="terminal" aria-label="AETHER integrated terminal">
+          <div class="terminal-head"><div><span class="terminal-indicator"></span> AETHER TERMINAL <span class="terminal-subtitle">LANGUAGE WORKSPACE</span></div><div class="terminal-actions"><button id="terminalClear" type="button">Clear</button><button id="terminalHelp" type="button">Help</button></div></div>
+          <div id="terminalOutput" class="terminal-output" role="log" aria-live="polite"><div class="terminal-line terminal-muted">AETHER Studio terminal · browser workspace</div><div class="terminal-line">Type <b>help</b> to list supported commands.</div></div>
+          <form id="terminalForm" class="terminal-input-row" autocomplete="off"><label for="terminalInput">aether<span>›</span></label><input id="terminalInput" name="command" type="text" spellcheck="false" autocapitalize="off" placeholder="help" aria-label="Terminal command"><button type="submit">RUN ↵</button></form>
+        </section>
       </div>
       <p class="capability-note"><strong>Honest capability note.</strong> This workspace runs the repository's actual C++23 bootstrap compiler compiled to WebAssembly. It currently supports lexing, parsing, semantic checking and AIR output. It does not execute AETHER programs or generate native machine code yet.</p>
     </section>
