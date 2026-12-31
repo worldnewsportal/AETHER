@@ -1,6 +1,6 @@
 # AETHER Intermediate Representation (AIR)
 
-**Status:** Initial textual lowering prototype with a structural verifier. AIR is an internal compiler representation, not yet a stable serialized ABI.
+**Status:** Initial textual lowering prototype plus a typed-instruction verification layer. AIR is an internal compiler representation, not yet a stable serialized ABI.
 
 ## Goals
 - Keep source-language semantics separate from target machine details.
@@ -19,25 +19,31 @@
 - Function boundaries: `func.begin`, `func.end`, `param`
 
 ## Structural verifier
+The structural verifier checks the module header, unique temporary definitions, use-before-definition, unique labels, branch targets and balanced function markers. It does not prove dominance, reachability, SSA, ABI correctness or memory safety.
 
-The current verifier checks:
-- Exactly one module header, in the first instruction position.
-- Temporary register definitions are unique.
-- Every temporary register use follows a definition in the textual instruction stream.
-- Labels are unique and all branch targets exist.
-- Function begin/end markers are balanced and names match.
+## Typed AIR verification layer
 
-The verifier is intentionally conservative and only validates the current textual AIR format. It does not yet prove type correctness, dominance, control-flow reachability, SSA properties, calling-convention correctness or memory safety.
+A strict typed verifier has been introduced for an explicitly typed instruction subset. Typed opcodes carry their operand/result type in the opcode, for example:
+
+- `add.i64`, `sub.i64`, `mul.i64`, `div.i64`, `rem.i64`
+- `add.f64`, `sub.f64`, `mul.f64`, `div.f64`
+- `cmp.lt.i64`, `cmp.eq.f64` (comparison results are `bool`)
+- `and.bool`, `or.bool`, `not.bool`
+- `neg.i64`, `neg.f64`
+
+The verifier tracks the type of each temporary, checks operand count and operand types, derives result types, rejects untyped arithmetic/boolean/comparison operators in typed mode, and requires `br_if` conditions to be `bool`.
+
+This is an incremental foundation, **not yet end-to-end typed AIR**: the current AST lowerer still emits the original untyped arithmetic operations and does not yet provide typed variable loads, parameter values, call signatures or return validation at the AIR level. The semantic analyzer remains the current source-level type checker. These gaps must be closed before Typed AIR can be marked complete.
 
 ## Current limitations
-- The representation is textual and register-like, but it is not yet SSA.
-- Values are currently untyped at the instruction level.
-- There is no dominance analysis, phi-node support, serialization format or optimization pass manager.
-- Calls and variables are lowered symbolically; ABI lowering and machine-code emission do not exist yet.
-- Short-circuit evaluation for `and` and `or` is not yet guaranteed by this first lowering pass.
+- AIR is textual and register-like, but not SSA.
+- Typed verification currently covers a defined primitive instruction subset only.
+- No dominance analysis, phi nodes, CFG object model, serialization format or optimization pass manager.
+- Calls and variables are lowered symbolically; ABI lowering and machine-code emission do not exist.
+- Short-circuit evaluation for `and` and `or` is not guaranteed by the first lowering pass.
 
 ## Acceptance checks
 - Every supported AST expression produces deterministic IR.
 - If/else and while statements produce explicit control-flow labels.
 - Unsupported AST nodes produce diagnostics rather than silently disappearing.
-- Malformed IR is rejected by the structural verifier.
+- Structural and typed verifiers reject malformed IR within their documented scopes.
