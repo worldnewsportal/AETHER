@@ -10,5 +10,8 @@ fn accept(box: Box<i64>):
 fn main():
     let number: i64 = identity<i64>(42)
     let label: string = identity("AETHER")
+    let box: Box<i64> = Box(42)
+    let stored: i64 = box.value
     print(number)
     print(label)
+    print(stored)
