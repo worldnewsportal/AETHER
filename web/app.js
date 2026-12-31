@@ -33,8 +33,8 @@ function renderProjectTree(){
   }
 }
 function syncActiveFile(){if(editor&&Object.hasOwn(project.files,activeFilePath))updateProjectFile(project,activeFilePath,editor.state.doc.toString());}
-async function openProjectFile(path){
-  if(!Object.hasOwn(project.files,path))return;syncActiveFile();activeFilePath=path;project.activeFile=path;
+async function openProjectFile(path,shouldSync=true){
+  if(!Object.hasOwn(project.files,path))return;if(shouldSync)syncActiveFile();activeFilePath=path;project.activeFile=path;
   editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:project.files[path]}});
   document.querySelector(".project-breadcrumb strong").textContent=path;
   document.querySelector(".file-tab").innerHTML="<span>◇</span> "+path+" <b></b>";
@@ -56,7 +56,7 @@ document.querySelector("#addFileBtn")?.addEventListener("click",async()=>{
 document.querySelector("#projectTree")?.addEventListener("click",async event=>{
   const open=event.target.closest("[data-open-file]");if(open){await openProjectFile(open.dataset.openFile);return;}
   const rename=event.target.closest("[data-rename-file]");if(rename){const from=rename.dataset.renameFile,to=prompt("Rename or move file to:",from);if(!to||to===from)return;try{syncActiveFile();renameProjectPath(project,from,to);if(activeFilePath===from)activeFilePath=to;await openProjectFile(activeFilePath);await saveProject();}catch(error){alert(error.message);}return;}
-  const remove=event.target.closest("[data-delete-file]");if(remove){const path=remove.dataset.deleteFile;if(!confirm("Delete "+path+" from this project?"))return;try{syncActiveFile();deleteProjectPath(project,path);activeFilePath=project.activeFile||Object.keys(project.files)[0]||"";if(activeFilePath)await openProjectFile(activeFilePath);else editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:""}});renderProjectTree();await saveProject();}catch(error){alert(error.message);}}
+  const remove=event.target.closest("[data-delete-file]");if(remove){const path=remove.dataset.deleteFile;if(!confirm("Delete "+path+" from this project?"))return;try{syncActiveFile();deleteProjectPath(project,path);activeFilePath=project.activeFile||Object.keys(project.files)[0]||"";if(activeFilePath)await openProjectFile(activeFilePath,false);else editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:""}});renderProjectTree();await saveProject();}catch(error){alert(error.message);}}
 });
 document.querySelector("#saveBtn").addEventListener("click",saveProject);
 document.querySelector("#newBtn").addEventListener("click",()=>{if(editor.state.doc.length&&!confirm("Create a new empty AETHER file? Unsaved edits will be replaced."))return;editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:""} });setDirty(true);});
