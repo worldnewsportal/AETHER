@@ -105,6 +105,5 @@ std::unique_ptr<Node> Parser::primary(){
     case TokenKind::LeftParen:{auto e=expression();consume(TokenKind::RightParen,"expected ')' after expression");return e;}
     default:errors_.push_back(std::to_string(t.location.line)+":"+std::to_string(t.location.column)+": expected expression");return std::make_unique<Node>(NodeKind::Identifier,"<error>",t.location);
     }}
-}
 std::string dump_ast(const Node& n,int depth){std::ostringstream out;out<<std::string(static_cast<std::size_t>(depth)*2,' ')<<node_name(n.kind);if(!n.value.empty())out<<" ["<<n.value<<"]";out<<" @"<<n.location.line<<":"<<n.location.column<<"\n";for(const auto& c:n.children)out<<dump_ast(*c,depth+1);return out.str();}
 }
