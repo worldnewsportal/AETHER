@@ -19,11 +19,14 @@ class MainActivity : Activity() {
  private lateinit var editor: EditText
  private lateinit var output: TextView
  private lateinit var status: TextView
- private val sourceFile by lazy { File(filesDir,"main.ae") }
+ private val projectDirectory by lazy { File(filesDir,"AETHER/projects/default").apply { mkdirs() } }
+ private lateinit var activeSourceFile: File
  external fun nativeProcess(source:String,command:String):String
  override fun onCreate(savedInstanceState:Bundle?) {
   super.onCreate(savedInstanceState);System.loadLibrary("aether_android");buildNativeStudio()
-  editor.setText(if(sourceFile.exists())sourceFile.readText() else STARTER)
+  activeSourceFile=File(projectDirectory,"main.ae")
+  if(!activeSourceFile.exists()) activeSourceFile.writeText(STARTER)
+  editor.setText(activeSourceFile.readText())
   status.text="NATIVE COMPILER READY · ANDROID"
   output.text="AETHER native compiler loaded. Choose Check, Lexer, AST or AIR."
  }
@@ -33,7 +36,7 @@ class MainActivity : Activity() {
   status=TextView(this).apply { textSize=10f;setTextColor(Color.rgb(128,151,171));setPadding(4,0,4,10) }
   val actions=HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled=false }
   val buttons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL }
-  addAction(buttons,"Check"){compile("check")};addAction(buttons,"Lexer"){compile("lex")};addAction(buttons,"AST"){compile("parse")};addAction(buttons,"AIR"){compile("ir")};addAction(buttons,"Save"){saveSource()};addAction(buttons,"Updates"){checkForUpdates()};addAction(buttons,"Termux"){openTermux()}
+  addAction(buttons,"Check"){compile("check")};addAction(buttons,"Lexer"){compile("lex")};addAction(buttons,"AST"){compile("parse")};addAction(buttons,"AIR"){compile("ir")};addAction(buttons,"Files"){chooseFile()};addAction(buttons,"New"){createFile()};addAction(buttons,"Save"){saveSource()};addAction(buttons,"Updates"){checkForUpdates()};addAction(buttons,"Termux"){openTermux()}
   actions.addView(buttons)
   editor=EditText(this).apply { gravity=Gravity.TOP or Gravity.START;textSize=13f;typeface=Typeface.MONOSPACE;setTextColor(Color.rgb(220,231,242));setHintTextColor(Color.rgb(104,122,142));hint="Write AETHER source code…";setPadding(12,12,12,12);setBackgroundColor(Color.rgb(13,21,31));minLines=12;isVerticalScrollBarEnabled=true;setHorizontallyScrolling(true) }
   val editScroll=ScrollView(this).apply { isFillViewport=true;addView(editor,ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT)) }
@@ -52,8 +55,63 @@ class MainActivity : Activity() {
   catch(error:Exception) { output.text="Compiler error: "+error.message;status.text="COMPILER ERROR" }
  }
  private fun saveSource() {
-  try { sourceFile.writeText(editor.text.toString());status.text="SAVED LOCALLY · main.ae";Toast.makeText(this,"Saved main.ae",Toast.LENGTH_SHORT).show() }
+  try { activeSourceFile.writeText(editor.text.toString());status.text="SAVED · "+activeSourceFile.name;Toast.makeText(this,"Saved "+activeSourceFile.name,Toast.LENGTH_SHORT).show() }
   catch(error:Exception) { Toast.makeText(this,"Save failed: "+error.message,Toast.LENGTH_LONG).show() }
+ }
+ private fun chooseFile() {
+  val files=projectDirectory.listFiles()?.filter { it.isFile && it.extension=="ae" }?.sortedBy { it.name } ?: emptyList()
+  if(files.isEmpty()) {
+   Toast.makeText(this,"No AETHER source files in this project",Toast.LENGTH_SHORT).show()
+   return
+  }
+  val names=files.map { it.name }.toTypedArray()
+  android.app.AlertDialog.Builder(this)
+   .setTitle("Project files")
+   .setSingleChoiceItems(names,files.indexOf(activeSourceFile)) { dialog,index ->
+    try {
+     saveSource()
+     activeSourceFile=files[index]
+     editor.setText(activeSourceFile.readText())
+     status.text="OPEN · "+activeSourceFile.name
+     output.text="Opened "+activeSourceFile.name
+     dialog.dismiss()
+    } catch(error:Exception) {
+     Toast.makeText(this,"Open failed: "+error.message,Toast.LENGTH_LONG).show()
+    }
+   }
+   .setNegativeButton("Close",null)
+   .show()
+ }
+ private fun createFile() {
+  val field=EditText(this).apply { hint="example.ae"; setSingleLine(true) }
+  android.app.AlertDialog.Builder(this)
+   .setTitle("New AETHER source file")
+   .setView(field)
+   .setNegativeButton("Cancel",null)
+   .setPositiveButton("Create") { _,_ ->
+    val raw=field.text.toString().trim()
+    val name=if(raw.endsWith(".ae")) raw else "$raw.ae"
+    if(!name.matches(Regex("[A-Za-z0-9_.-]+")) || name=="." || name=="..") {
+     Toast.makeText(this,"Use a simple file name with letters, numbers, . _ or -",Toast.LENGTH_LONG).show()
+     return@setPositiveButton
+    }
+    val target=File(projectDirectory,name)
+    if(target.exists()) {
+     Toast.makeText(this,"That file already exists",Toast.LENGTH_SHORT).show()
+     return@setPositiveButton
+    }
+    try {
+     saveSource()
+     target.writeText("")
+     activeSourceFile=target
+     editor.setText("")
+     status.text="NEW FILE · "+name
+     output.text="Created "+name
+    } catch(error:Exception) {
+     Toast.makeText(this,"Create failed: "+error.message,Toast.LENGTH_LONG).show()
+    }
+   }
+   .show()
  }
  private fun checkForUpdates() {
   status.text="CHECKING GITHUB RELEASES…"
