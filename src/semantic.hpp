@@ -11,12 +11,17 @@ public:
     SemanticResult analyze(const Node& module);
 private:
     struct Symbol { std::string type; bool mutable_binding{false}; };
-    struct FunctionInfo { std::vector<std::string> parameters; std::string result{"void"}; };
+    struct FunctionInfo {
+        std::vector<std::string> generic_parameters;
+        std::vector<std::string> parameters;
+        std::string result{"void"};
+    };
     std::vector<std::unordered_map<std::string, Symbol>> scopes_;
     std::unordered_map<std::string, FunctionInfo> functions_;
     std::vector<std::string> errors_;
     std::string current_return_{"void"};
     bool inside_function_{false};
+    std::unordered_map<std::string, std::string> current_substitutions_;
     void error(const Node& node, const std::string& message);
     void push_scope();
     void pop_scope();
