@@ -52,7 +52,7 @@ void SemanticAnalyzer::validate_type(const std::string& type,const std::vector<s
         if(type=="i64"||type=="f64"||type=="bool"||type=="string"||type=="void")return;
         const auto found=type_constructors_.find(type);
         if(found!=type_constructors_.end()){
-            if(found->second!=0)error(node,"type '"+type+"' requires "+std::to_string(found->second)+" type argument(s)");
+            if(!found->second.generic_parameters.empty())error(node,"type '"+type+"' requires "+std::to_string(found->second.generic_parameters.size())+" type argument(s)");
             return;
         }
         error(node,"unknown type '"+type+"'");
@@ -64,35 +64,36 @@ void SemanticAnalyzer::validate_type(const std::string& type,const std::vector<s
         return;
     }
     const auto arguments=generic_arguments(type);
-    if(arguments.size()!=found->second){
-        error(node,"type '"+constructor+"' expects "+std::to_string(found->second)+" type argument(s), got "+std::to_string(arguments.size()));
+    if(arguments.size()!=found->second.generic_parameters.size()){
+        error(node,"type '"+constructor+"' expects "+std::to_string(found->second.generic_parameters.size())+" type argument(s), got "+std::to_string(arguments.size()));
         return;
     }
     for(const auto& argument:arguments)validate_type(argument,generic_parameters,node);
 }
 void SemanticAnalyzer::predeclare_types(const Node& module){
-    // Register every constructor before validating fields so forward and recursive references work.
+    // Register all type constructors before validating fields to allow forward and recursive references.
     for(const auto& child:module.children)if(child->kind==NodeKind::StructDecl){
-        std::vector<std::string> parameters;
+        TypeConstructorInfo info;
         for(const auto& member:child->children)if(member->kind==NodeKind::TypeParameter){
-            if(std::find(parameters.begin(),parameters.end(),member->value)!=parameters.end())
+            if(std::find(info.generic_parameters.begin(),info.generic_parameters.end(),member->value)!=info.generic_parameters.end())
                 error(*member,"duplicate generic type parameter '"+member->value+"'");
-            else parameters.push_back(member->value);
+            else info.generic_parameters.push_back(member->value);
         }
         if(type_constructors_.contains(child->value))error(*child,"duplicate type declaration '"+child->value+"'");
-        else type_constructors_.emplace(child->value,parameters.size());
+        else type_constructors_.emplace(child->value,std::move(info));
     }
+    std::unordered_set<std::string> processed;
     for(const auto& child:module.children)if(child->kind==NodeKind::StructDecl){
-        std::vector<std::string> parameters;
+        if(!processed.insert(child->value).second)continue;
+        auto& info=type_constructors_.at(child->value);
         std::unordered_set<std::string> field_names;
-        for(const auto& member:child->children){
-            if(member->kind==NodeKind::TypeParameter)parameters.push_back(member->value);
-            else if(member->kind==NodeKind::FieldDecl){
-                const auto separator=member->value.find(':');
-                const auto field_name=member->value.substr(0,separator);
-                if(!field_names.insert(field_name).second)error(*member,"duplicate field '"+field_name+"' in struct '"+child->value+"'");
-                validate_type(annotation(member->value),parameters,*member);
-            }
+        for(const auto& member:child->children)if(member->kind==NodeKind::FieldDecl){
+            const auto separator=member->value.find(':');
+            const auto field_name=member->value.substr(0,separator);
+            const auto field_type=annotation(member->value);
+            if(!field_names.insert(field_name).second)error(*member,"duplicate field '"+field_name+"' in struct '"+child->value+"'");
+            validate_type(field_type,info.generic_parameters,*member);
+            info.fields.emplace_back(field_name,field_type);
         }
     }
 }
@@ -111,12 +112,71 @@ std::string SemanticAnalyzer::expression_type(const Node& n){
     case NodeKind::Identifier:{if(const auto* s=lookup(n.value))return s->type;error(n,"unknown name '"+n.value+"'");return "<error>";}
     case NodeKind::UnaryExpr:{const auto t=expression_type(*n.children[0]);if(n.value=="not"){if(t!="bool"&&t!="<error>")error(n,"'not' requires bool, got "+t);return "bool";}if(t!="i64"&&t!="f64"&&t!="<error>")error(n,"unary '-' requires a numeric value, got "+t);return t;}
     case NodeKind::BinaryExpr:{const auto a=expression_type(*n.children[0]);const auto b=expression_type(*n.children[1]);if(a=="<error>"||b=="<error>")return "<error>";if(n.value=="and"||n.value=="or"){if(a!="bool"||b!="bool")error(n,"boolean operator requires bool operands");return "bool";}if(n.value=="=="||n.value=="!="||n.value=="<"||n.value=="<="||n.value==">"||n.value==">="){if(a!=b)error(n,"comparison operands have different types: "+a+" and "+b);return "bool";}if(a!=b||(a!="i64"&&a!="f64")){error(n,"arithmetic operands must have the same numeric type");return "<error>";}return a;}
+    case NodeKind::MemberExpr:{
+        if(n.children.empty())return "<error>";
+        const auto base_type=expression_type(*n.children[0]);
+        const auto constructor=generic_constructor(base_type);
+        if(constructor.empty()){error(n,"type '"+base_type+"' has no fields");return "<error>";}
+        const auto type=type_constructors_.find(constructor);
+        if(type==type_constructors_.end()){error(n,"type '"+constructor+"' has no declared fields");return "<error>";}
+        const auto type_arguments=generic_arguments(base_type);
+        if(type_arguments.size()!=type->second.generic_parameters.size()){error(n,"cannot resolve fields for malformed type '"+base_type+"'");return "<error>";}
+        std::unordered_map<std::string,std::string> substitutions;
+        for(std::size_t i=0;i<type_arguments.size();++i)substitutions.emplace(type->second.generic_parameters[i],type_arguments[i]);
+        for(const auto& field:type->second.fields)if(field.first==n.value)return substitute(field.second,substitutions);
+        error(n,"type '"+base_type+"' has no field '"+n.value+"'");
+        return "<error>";
+    }
     case NodeKind::CallExpr:{
         if(n.children.empty())return "<error>";const auto& callee=*n.children[0];if(callee.kind!=NodeKind::Identifier){error(n,"only named functions can be called in this language version");return "<error>";}
-        const std::string name=callee.value;if(name=="print"){for(std::size_t i=1;i<n.children.size();++i)(void)expression_type(*n.children[i]);return "void";}
-        auto f=functions_.find(name);if(f==functions_.end()){error(n,"unknown function '"+name+"'");return "<error>";}
+        const std::string name=callee.value;
+        if(name=="print"){
+            for(std::size_t i=1;i<n.children.size();++i){
+                if(n.children[i]->kind==NodeKind::TypeArgument)error(*n.children[i],"builtin 'print' does not accept explicit type arguments");
+                else (void)expression_type(*n.children[i]);
+            }
+            return "void";
+        }
         std::vector<const Node*> explicit_types;
-        std::vector<const Node*> arguments;
+        if(const auto type=type_constructors_.find(name);type!=type_constructors_.end()){
+            const auto& info=type->second;
+            std::unordered_map<std::string,std::string> inferred;
+            if(!explicit_types.empty()){
+                if(explicit_types.size()!=info.generic_parameters.size())
+                    error(n,"type constructor '"+name+"' expects "+std::to_string(info.generic_parameters.size())+" explicit type argument(s), got "+std::to_string(explicit_types.size()));
+                else for(std::size_t i=0;i<explicit_types.size();++i){
+                    std::vector<std::string> active_generics;
+                    for(const auto& [parameter,value]:current_substitutions_){(void)value;active_generics.push_back(parameter);}
+                    validate_type(explicit_types[i]->value,active_generics,*explicit_types[i]);
+                    inferred.emplace(info.generic_parameters[i],explicit_types[i]->value);
+                }
+            }
+            if(arguments.size()!=info.fields.size())
+                error(n,"constructor '"+name+"' expects "+std::to_string(info.fields.size())+" field value(s), got "+std::to_string(arguments.size()));
+            for(std::size_t i=0;i<arguments.size();++i){
+                const auto actual=expression_type(*arguments[i]);
+                if(i<info.fields.size()&&actual!="<error>"&&
+                   !unify(info.fields[i].second,actual,info.generic_parameters,inferred))
+                    error(*arguments[i],"constructor field '"+info.fields[i].first+"' expects "+substitute(info.fields[i].second,inferred)+", got "+actual);
+            }
+            std::string result=name;
+            if(!info.generic_parameters.empty()){
+                result+="<";
+                for(std::size_t i=0;i<info.generic_parameters.size();++i){
+                    if(i)result+=", ";
+                    const auto found=inferred.find(info.generic_parameters[i]);
+                    if(found==inferred.end()){
+                        error(n,"cannot infer generic type parameter '"+info.generic_parameters[i]+"' for constructor '"+name+"'");
+                        return "<error>";
+                    }
+                    result+=found->second;
+                }
+                result+=">";
+            }
+            return result;
+        }
+        auto f=functions_.find(name);if(f==functions_.end()){error(n,"unknown function '"+name+"'");return "<error>";}
+                std::vector<const Node*> arguments;
         for(std::size_t i=1;i<n.children.size();++i){
             if(n.children[i]->kind==NodeKind::TypeArgument)explicit_types.push_back(n.children[i].get());
             else arguments.push_back(n.children[i].get());
