@@ -88,9 +88,12 @@ std::string IRLowerer::expression(const Node& n) {
             return out;
         }
         std::string args;
+        bool first_argument = true;
         for (std::size_t i = 1; i < n.children.size(); ++i) {
-            if (i > 1) args += ", ";
+            if (n.children[i]->kind == NodeKind::TypeArgument) continue;
+            if (!first_argument) args += ", ";
             args += expression(*n.children[i]);
+            first_argument = false;
         }
         if (callee.value == "print") emit("call void @print(" + args + ")");
         else emit(out + " = call @" + callee.value + "(" + args + ")");
